@@ -39,6 +39,10 @@ tests after moving imports around.
 - UI uses `package:material_ui/material_ui.dart`, not `material.dart`.
 - Tokens live in `core/constants` (`AppColors`, `AppTextStyles`,
   `AppDimensions`). Add new colors/styles there rather than inline.
+- **Cat colours** are the colours in the cat SVGs, one per kind of day:
+  `AppColors.bonusGreen`, `vacationPink`, `remotePurple`, `workerBlue`,
+  `lateRed`. Reuse them for anything that marks that kind of day (agenda,
+  bank ring, Night stats) instead of adding a new shade.
 - The live accent color is the user's pick:
   `Theme.of(context).colorScheme.primary` (never hard-code the default).
 
@@ -178,8 +182,14 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   button exists.
 - **Night:** three bodies on vector orbits (`orbit_paths.dart`): Vacation
   (comet), Remote (comet) and Bonus (moon). Solid line behind a body, dashed
-  ahead. Tap a body (≥48 px target) to select it: selection ring and readout
-  (there is no Convert: vacation days are fixed). Track math is pure Dart in
+  ahead. Tap a body (≥48 px target) to select it: selection ring and its text
+  (there is no Convert: vacation days are fixed). The text (`NightReadout`,
+  Figma "Home – Night") is plain Iceland 32, no card, one block per body at its
+  own spot, cross-fading on selection, with the number in the cat colour:
+  "Vacation days: 14/22" and "Remote: 1/1 left this week" (both left/total),
+  "Bonus earned: 2 hours 3 minutes" (the **time-bank balance**, minus sign when
+  overdrawn; not `totalBonusEarned`). Wording lives in `night_readout_text.dart`.
+  Track math is pure Dart in
   `domain/tracks/`: vacation progress = share used; remote 0 = available /
   1 = used (week Sunday–Saturday); bonus = (bank mod 8h) / 8h, an exact
   multiple stays full, ≤0 is empty.

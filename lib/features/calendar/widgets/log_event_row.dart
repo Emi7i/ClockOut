@@ -105,7 +105,7 @@ class _Title extends StatelessWidget {
             const TextSpan(text: 'Bonus '),
             TextSpan(
               text: amount,
-              style: const TextStyle(color: AppColors.bonus),
+              style: const TextStyle(color: AppColors.bonusGreen),
             ),
           ],
         )),

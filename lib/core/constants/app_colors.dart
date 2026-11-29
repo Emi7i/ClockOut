@@ -68,11 +68,26 @@ abstract final class AppColors {
   /// Secondary text on calendar rows (clock in/out times)
   static const Color calendarTextSecondary = Color(0xFFBCBCBC);
 
-  /// Bonus amount highlight
-  static const Color bonus = Color(0xFF2AB26E);
+  // ── Cat colours ───────────────────────────────────────────
+  // The colour of each kind of day, as drawn in the cats (assets/cats) and used
+  // wherever the app marks that kind of day.
 
-  /// Ring around the cat of a vacation paid from the time bank.
-  static const Color bankRing = Color(0xFFB22A7C);
+  /// Bonus time: the bonus cat, the bonus amount in the agenda, the Night
+  /// "Bonus earned" figure.
+  static const Color bonusGreen = Color(0xFF2AB26E);
+
+  /// Vacation: the vacation cat, the ring around a vacation paid from the time
+  /// bank, the Night "Vacation days" figure.
+  static const Color vacationPink = Color(0xFFB22A7C);
+
+  /// Remote work: the remote cat, the Night "Remote" figure.
+  static const Color remotePurple = Color(0xFF70017A);
+
+  /// A normal shift: the worker cat.
+  static const Color workerBlue = Color(0xFF00BCD1);
+
+  /// Left early: the early-leave cat.
+  static const Color lateRed = Color(0xFFFF0004);
 
   // ── Add log popup (redesign) ──────────────────────────────
   /// Input fields and the slider track

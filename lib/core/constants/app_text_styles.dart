@@ -42,6 +42,27 @@ abstract final class AppTextStyles {
     color: Color(0xCCFFFFFF),
   );
 
+  /// The Night stat text (Figma "Home – Night"): Iceland 32, white, line
+  /// height 117.61 %. Design px, scaled where it is used. The number lines
+  /// take their own colour.
+  static const TextStyle statTitle = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 32,
+    height: 1.1761,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// The bonus figure under "Bonus earned:" ("2 hours 3 minutes"): same face,
+  /// 24 px.
+  static const TextStyle statBonusValue = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 24,
+    height: 1.1761,
+    color: Color(0xFFFFFFFF),
+  );
+
   /// Small caps title of the Night readout (the selected body's name).
   static const TextStyle readoutTitle = TextStyle(
     decoration: TextDecoration.none,

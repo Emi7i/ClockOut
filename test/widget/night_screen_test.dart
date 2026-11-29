@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:clock_app/core/constants/constants.dart';
 import 'package:clock_app/domain/entities/log_entry.dart';
 import 'package:clock_app/domain/repositories/log_repository.dart';
 import 'package:clock_app/domain/tracks/bonus_track.dart';
@@ -113,34 +114,95 @@ void main() {
         (t) async {
       await pumpNight(t, stats(bank: const Duration(hours: 11)));
       expect(selected.value, NightBody.bonus);
-      expect(find.text('BONUS'), findsOneWidget);
-      expect(find.text('11h = 1 day ready + 3h'), findsOneWidget);
+      expect(find.text('Bonus earned:'), findsOneWidget);
+      expect(find.text('11 hours'), findsOneWidget);
+      // Only the selected body speaks.
+      expect(find.text('Vacation days:'), findsNothing);
+      expect(find.text('Remote:'), findsNothing);
     });
 
-    testWidgets('tapping a body selects it and shows its value', (t) async {
+    testWidgets('tapping a body selects it and shows its text', (t) async {
       await pumpNight(t, stats(used: 8));
 
       await t.tap(body(NightBody.vacation));
       await t.pumpAndSettle();
       expect(selected.value, NightBody.vacation);
-      expect(find.text('VACATION'), findsOneWidget);
-      expect(find.text('14 of 22 left'), findsOneWidget);
+      expect(find.text('Vacation days:'), findsOneWidget);
+      expect(find.text('14/22'), findsOneWidget);
+      expect(find.text('Bonus earned:'), findsNothing);
 
       await t.tap(body(NightBody.remote));
       await t.pumpAndSettle();
       expect(selected.value, NightBody.remote);
-      expect(find.text('1 left this week'), findsOneWidget);
+      expect(find.text('Remote:'), findsOneWidget);
+      expect(find.text('1/1'), findsOneWidget);
+      expect(find.text('left this week'), findsOneWidget);
+      expect(find.text('Vacation days:'), findsNothing);
 
       await t.tap(body(NightBody.bonus));
       await t.pumpAndSettle();
       expect(selected.value, NightBody.bonus);
+      expect(find.text('Bonus earned:'), findsOneWidget);
     });
 
-    testWidgets('a used remote day reads 0 left this week', (t) async {
+    testWidgets('a used remote day reads 0/1 left this week', (t) async {
       await pumpNight(t, stats(remoteAvailable: false));
       await t.tap(body(NightBody.remote));
       await t.pumpAndSettle();
-      expect(find.text('0 left this week'), findsOneWidget);
+      expect(find.text('0/1'), findsOneWidget);
+      expect(find.text('left this week'), findsOneWidget);
+    });
+
+    group('the text looks like the Figma frame', () {
+      /// The block's vertical middle: top of its first line to bottom of its
+      /// last. Figma centres each body's text on a fixed point.
+      double middle(WidgetTester t, String first, String last) =>
+          (t.getTopLeft(find.text(first)).dy +
+              t.getBottomLeft(find.text(last)).dy) /
+          2;
+
+      TextStyle styleOf(WidgetTester t, String text) =>
+          t.widget<Text>(find.text(text)).style!;
+
+      testWidgets('Bonus: centred at (200, 668.5), figure in green, 24 px',
+          (t) async {
+        await pumpNight(t, stats(bank: const Duration(hours: 2, minutes: 3)));
+        expect(find.text('2 hours 3 minutes'), findsOneWidget);
+        expect(t.getCenter(find.text('Bonus earned:')).dx, closeTo(200, 0.5));
+        expect(middle(t, 'Bonus earned:', '2 hours 3 minutes'),
+            closeTo(668.5, 1.5));
+
+        final title = styleOf(t, 'Bonus earned:');
+        expect(title.fontFamily, 'Iceland');
+        expect(title.fontSize, 32);
+        expect(title.color, Colors.white);
+        final figure = styleOf(t, '2 hours 3 minutes');
+        expect(figure.fontSize, 24);
+        expect(figure.color, AppColors.bonusGreen);
+      });
+
+      testWidgets('Vacation: centred at (199.5, 679), figure in pink',
+          (t) async {
+        await pumpNight(t, stats(used: 8));
+        await t.tap(body(NightBody.vacation));
+        await t.pumpAndSettle();
+        expect(t.getCenter(find.text('Vacation days:')).dx, closeTo(199.5, 0.5));
+        expect(middle(t, 'Vacation days:', '14/22'), closeTo(679, 1.5));
+        expect(styleOf(t, '14/22').fontSize, 32);
+        expect(styleOf(t, '14/22').color, AppColors.vacationPink);
+        expect(styleOf(t, 'Vacation days:').color, Colors.white);
+      });
+
+      testWidgets('Remote: centred at (199.5, 673), figure in purple',
+          (t) async {
+        await pumpNight(t, stats());
+        await t.tap(body(NightBody.remote));
+        await t.pumpAndSettle();
+        expect(t.getCenter(find.text('Remote:')).dx, closeTo(199.5, 0.5));
+        expect(middle(t, 'Remote:', 'left this week'), closeTo(673, 1.5));
+        expect(styleOf(t, '1/1').color, AppColors.remotePurple);
+        expect(styleOf(t, 'left this week').color, Colors.white);
+      });
     });
 
     testWidgets('every body has a tap target of at least 48 px', (t) async {
@@ -177,7 +239,7 @@ void main() {
     testWidgets('nothing reacts before the Night scene is shown', (t) async {
       await pumpNight(t, stats(), scene: 0);
       expect(find.text('Vacation'), findsNothing);
-      expect(find.text('BONUS'), findsNothing);
+      expect(find.text('Bonus earned:'), findsNothing);
     });
 
     testWidgets('while fading in, taps are ignored', (t) async {
@@ -186,11 +248,19 @@ void main() {
       expect(selected.value, NightBody.bonus);
     });
 
-    testWidgets('the total bonus hours earned is not on this screen',
-        (t) async {
-      await pumpNight(t, stats(bank: const Duration(hours: 11)));
-      expect(find.textContaining('earned'), findsNothing);
-      expect(find.textContaining('total'), findsNothing);
+    testWidgets('an overdrawn bank shows a minus sign', (t) async {
+      await pumpNight(t, stats(bank: const Duration(minutes: -90)));
+      expect(find.text('Bonus earned:'), findsOneWidget);
+      expect(find.text('−1 hour 30 minutes'), findsOneWidget);
+    });
+
+    testWidgets('the readout takes no touches', (t) async {
+      await pumpNight(t, stats());
+      expect(
+        find.descendant(
+            of: find.byType(NightReadout), matching: find.byType(IgnorePointer)),
+        findsWidgets,
+      );
     });
   });
 
@@ -274,7 +344,8 @@ void main() {
 
     nightTest('the readout shows the real bank from the logs', (t) async {
       await openNight(t);
-      expect(find.text('11h = 1 day ready + 3h'), findsOneWidget);
+      expect(find.text('Bonus earned:'), findsOneWidget);
+      expect(find.text('11 hours'), findsOneWidget);
     });
 
     nightTest('vacation and remote come from the logs, not made-up values',
@@ -283,11 +354,11 @@ void main() {
 
       await t.tap(find.byKey(const ValueKey('night-body-vacation')));
       await t.pump(const Duration(milliseconds: 400));
-      expect(find.text('14 of 22 left'), findsOneWidget); // 8 taken
+      expect(find.text('14/22'), findsOneWidget); // 8 taken
 
       await t.tap(find.byKey(const ValueKey('night-body-remote')));
       await t.pump(const Duration(milliseconds: 400));
-      expect(find.text('1 left this week'), findsOneWidget);
+      expect(find.text('1/1'), findsOneWidget);
 
       // A remote day is logged this week (Monday): it is used up.
       memory.logs.add(LogEntry.manual(
@@ -297,7 +368,7 @@ void main() {
       ));
       await stats.refresh();
       await t.pump(const Duration(milliseconds: 400));
-      expect(find.text('0 left this week'), findsOneWidget);
+      expect(find.text('0/1'), findsOneWidget);
     });
 
     nightTest('no Convert button on the home screen', (t) async {
@@ -307,7 +378,7 @@ void main() {
 
     nightTest('the moon follows a log that changes the bank', (t) async {
       await openNight(t);
-      expect(find.text('11h = 1 day ready + 3h'), findsOneWidget);
+      expect(find.text('11 hours'), findsOneWidget);
 
       // A shift ended early: 8 h less. The bank is read again.
       memory.logs.add(LogEntry(
@@ -320,7 +391,9 @@ void main() {
       await stats.refresh();
       await t.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('3h · 5h to the next day'), findsOneWidget);
+      // "Bonus earned" is the bank (11 h − 8 h), not the 11 h ever earned.
+      expect(find.text('3 hours'), findsOneWidget);
+      expect(find.text('11 hours'), findsNothing);
     });
   });
 }

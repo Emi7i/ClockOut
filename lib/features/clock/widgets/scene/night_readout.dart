@@ -4,12 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/constants.dart';
 import 'night_readout_text.dart';
 import 'night_track_values.dart';
+import 'scene_layout.dart';
 import 'scene_timeline.dart';
 
-/// The Night screen's readout, low on the screen: the name and value of the
-/// selected body ("Vacation" / "14 of 22 left").
-///
-/// It fades in with the Night bodies.
+
 class NightReadout extends StatelessWidget {
   final Animation<double> scene;
   final NightTrackValues values;
@@ -22,8 +20,8 @@ class NightReadout extends StatelessWidget {
     required this.selected,
   });
 
-  /// Distance from the bottom edge, where the old "15/30 DAYS" placeholder sat.
-  static const double bottomInset = 62;
+  /// Cross-fade between two bodies' texts.
+  static const Duration switchDuration = Duration(milliseconds: 180);
 
   @override
   Widget build(BuildContext context) {
@@ -32,75 +30,98 @@ class NightReadout extends StatelessWidget {
       builder: (context, child) {
         final opacity = SceneTimeline.orbitsOpacity(scene.value);
         if (opacity <= 0) return const SizedBox.shrink();
-        return IgnorePointer(
-          ignoring: opacity < 0.9,
-          child: Opacity(opacity: opacity, child: child),
-        );
+        return IgnorePointer(child: Opacity(opacity: opacity, child: child));
       },
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: bottomInset),
-          child: ValueListenableBuilder<NightBody>(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final layout = SceneLayout(constraints.biggest);
+          return ValueListenableBuilder<NightBody>(
             valueListenable: selected,
-            builder: (context, body, _) => AnimatedSize(
-              duration: const Duration(milliseconds: 180),
-              alignment: Alignment.bottomCenter,
-              child: _Content(body: body, values: values),
+            builder: (context, body, _) => AnimatedSwitcher(
+              duration: switchDuration,
+              child: _StatBlock(
+                key: ValueKey<NightBody>(body),
+                layout: layout,
+                body: body,
+                values: values,
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-class _Content extends StatelessWidget {
+/// Where a body's text sits in the Figma frame: its centre and width, in
+/// design pixels.
+class _Spot {
+  final double centerX;
+  final double centerY;
+  final double width;
+  final Color color;
+
+  const _Spot(this.centerX, this.centerY, this.width, this.color);
+}
+
+const _spots = {
+  NightBody.vacation: _Spot(199.5, 679, 249, AppColors.vacationPink),
+  NightBody.remote: _Spot(199.5, 673, 249, AppColors.remotePurple),
+  NightBody.bonus: _Spot(200, 668.5, 222, AppColors.bonusGreen),
+};
+
+/// One body's text, centred on its spot.
+class _StatBlock extends StatelessWidget {
+  final SceneLayout layout;
   final NightBody body;
   final NightTrackValues values;
 
-  const _Content({required this.body, required this.values});
+  const _StatBlock({
+    super.key,
+    required this.layout,
+    required this.body,
+    required this.values,
+  });
+
+  /// Room around the spot's centre; the text is centred inside it and may
+  /// need more height than Figma's own text box (the Bonus one is 53 px).
+  static const double _room = 200;
 
   @override
   Widget build(BuildContext context) {
-    return _GlassCard(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            nightBodyLabel(body).toUpperCase(),
-            style: AppTextStyles.readoutTitle,
+    final spot = _spots[body]!;
+    final stat = nightStat(body, values);
+    final s = layout.s;
+
+    final title = AppTextStyles.statTitle.copyWith(fontSize: s(32));
+    final value = (body == NightBody.bonus
+            ? AppTextStyles.statBonusValue.copyWith(fontSize: s(24))
+            : title)
+        .copyWith(color: spot.color);
+
+    return Stack(
+      children: [
+        layout.place(
+          spot.centerX - spot.width / 2,
+          spot.centerY - _room / 2,
+          spot.width,
+          _room,
+          bottomAnchored: true,
+          child: Center(
+            child: MergeSemantics(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(stat.title, textAlign: TextAlign.center, style: title),
+                  Text(stat.value, textAlign: TextAlign.center, style: value),
+                  if (stat.note != null)
+                    Text(stat.note!, textAlign: TextAlign.center, style: title),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            nightReadout(body, values),
-            textAlign: TextAlign.center,
-            style: AppTextStyles.readoutValue,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The Start Shift card's look in small: glass fill, thin grey border.
-class _GlassCard extends StatelessWidget {
-  final Widget child;
-
-  const _GlassCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.startCardFill,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.startCardBorder),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-        child: child,
-      ),
+        ),
+      ],
     );
   }
 }

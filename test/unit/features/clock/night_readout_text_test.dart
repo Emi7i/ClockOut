@@ -13,71 +13,73 @@ void main() {
   });
 
   group('vacation', () {
-    test('14 of 22 left', () {
-      expect(vacationReadout(vacationStatus(takenDays: 8)),
-          '14 of 22 left');
+    test('"Vacation days:" 14/22', () {
+      final s = vacationStat(vacationStatus(takenDays: 8));
+      expect(s.title, 'Vacation days:');
+      expect(s.value, '14/22');
+      expect(s.note, isNull);
     });
     test('nothing left', () {
-      expect(vacationReadout(vacationStatus(takenDays: 22)),
-          '0 of 22 left');
+      expect(vacationStat(vacationStatus(takenDays: 22)).value, '0/22');
     });
   });
 
   group('remote', () {
-    test('available', () {
-      expect(remoteReadout(const RemoteStatus(available: true)),
-          '1 left this week');
+    test('available: "Remote:" 1/1 "left this week"', () {
+      final s = remoteStat(const RemoteStatus(available: true));
+      expect(s.title, 'Remote:');
+      expect(s.value, '1/1');
+      expect(s.note, 'left this week');
     });
     test('used', () {
-      expect(remoteReadout(const RemoteStatus(available: false)),
-          '0 left this week');
+      expect(remoteStat(const RemoteStatus(available: false)).value, '0/1');
     });
   });
 
   group('bonus', () {
-    String of(Duration d) => bonusReadout(bonusStatus(d));
-
-    test('11h = 1 day ready + 3h', () {
-      expect(of(const Duration(hours: 11)), '11h = 1 day ready + 3h');
-    });
-    test('exactly 8h: 1 day ready + 0h', () {
-      expect(of(const Duration(hours: 8)), '8h = 1 day ready + 0h');
-    });
-    test('several days', () {
-      expect(of(const Duration(hours: 19)), '19h = 2 days ready + 3h');
-      expect(of(const Duration(hours: 16)), '16h = 2 days ready + 0h');
-    });
-    test('minutes are shown', () {
-      expect(of(const Duration(hours: 8, minutes: 10)),
-          '8h 10m = 1 day ready + 10m');
-    });
-    test('below a day says how far the next one is', () {
-      expect(of(const Duration(hours: 2, minutes: 30)),
-          '2h 30m · 5h 30m to the next day');
-      expect(of(Duration.zero), '0h · 8h to the next day');
-    });
-    test('an overdrawn bank says so', () {
-      expect(of(const Duration(hours: -3)), '−3h · below zero');
+    test('"Bonus earned:" and the bank in words', () {
+      final s = bonusStat(bonusStatus(const Duration(hours: 2, minutes: 3)));
+      expect(s.title, 'Bonus earned:');
+      expect(s.value, '2 hours 3 minutes');
+      expect(s.note, isNull);
     });
   });
 
-  test('formatHours', () {
-    expect(formatHours(Duration.zero), '0h');
-    expect(formatHours(const Duration(hours: 3)), '3h');
-    expect(formatHours(const Duration(minutes: 45)), '45m');
-    expect(formatHours(const Duration(hours: 1, minutes: 5)), '1h 5m');
-    expect(formatHours(const Duration(minutes: -90)), '−1h 30m');
+  group('formatBonus', () {
+    test('hours and minutes, singular and plural', () {
+      expect(formatBonus(const Duration(hours: 2, minutes: 3)),
+          '2 hours 3 minutes');
+      expect(formatBonus(const Duration(hours: 1)), '1 hour');
+      expect(formatBonus(const Duration(hours: 11)), '11 hours');
+      expect(formatBonus(const Duration(hours: 8, minutes: 10)),
+          '8 hours 10 minutes');
+      expect(formatBonus(const Duration(hours: 1, minutes: 1)),
+          '1 hour 1 minute');
+      expect(formatBonus(const Duration(minutes: 45)), '45 minutes');
+      expect(formatBonus(const Duration(minutes: 1)), '1 minute');
+    });
+
+    test('an empty bank', () {
+      expect(formatBonus(Duration.zero), '0 minutes');
+      // Seconds are not shown, and no minus sign for "nothing".
+      expect(formatBonus(const Duration(seconds: -30)), '0 minutes');
+    });
+
+    test('an overdrawn bank has a minus sign', () {
+      expect(formatBonus(const Duration(minutes: -90)), '−1 hour 30 minutes');
+      expect(formatBonus(const Duration(hours: -3)), '−3 hours');
+    });
   });
 
-  test('nightReadout picks the right text for each body', () {
+  test('nightStat picks the right text for each body', () {
     final values = NightTrackValues(
       vacation: vacationStatus(takenDays: 8),
       remote: const RemoteStatus(available: true),
       bonus: bonusStatus(const Duration(hours: 11)),
     );
-    expect(nightReadout(NightBody.vacation, values), '14 of 22 left');
-    expect(nightReadout(NightBody.remote, values), '1 left this week');
-    expect(nightReadout(NightBody.bonus, values), '11h = 1 day ready + 3h');
+    expect(nightStat(NightBody.vacation, values).value, '14/22');
+    expect(nightStat(NightBody.remote, values).value, '1/1');
+    expect(nightStat(NightBody.bonus, values).value, '11 hours');
     expect(values.progressOf(NightBody.remote), 0);
   });
 }
