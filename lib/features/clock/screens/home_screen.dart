@@ -12,6 +12,7 @@ import '../../../domain/entities/log_entry.dart';
 import '../bloc/clock_bloc.dart';
 import '../bloc/night_stats_cubit.dart';
 import '../widgets/log_summary.dart';
+import '../widgets/scene/caption_pool.dart';
 import '../widgets/scene/night_readout.dart';
 import '../widgets/scene/night_track_values.dart';
 import '../widgets/scene/scene_backdrop.dart';
@@ -85,12 +86,25 @@ class _HomeScreenState extends State<HomeScreen>
   /// Debug only: fast-forward the orbit (see AppConstants.debugTimeScale).
   final ValueNotifier<bool> _fast = ValueNotifier<bool>(false);
 
+  /// The caption curved above the ring ("Feeding cats"): a new one every full
+  /// hour of the shift, empty when no shift runs. Calculated from the
+  /// persisted clock-in time on every bloc tick (once a second), so it needs
+  /// no timer of its own and is the same after a restart.
+  final ValueNotifier<String> _caption = ValueNotifier<String>('');
+
+  void _syncCaption(ClockState state) {
+    _caption.value = state is ClockActive
+        ? CaptionPool.captionAt(state.clockedInAt, DateTime.now())
+        : '';
+  }
+
   @override
   void initState() {
     super.initState();
     // Coming back with a shift already running (app restart, tab switch):
     // no intro, go straight to the "shift running" state.
     if (context.read<ClockBloc>().state is ClockActive) _intro.value = 1;
+    _syncCaption(context.read<ClockBloc>().state);
     // The moon shows the real bank: read it when the screen opens, and again
     // whenever the scene starts moving to Night (a log may have changed since,
     // e.g. edited in the calendar).
@@ -120,6 +134,7 @@ class _HomeScreenState extends State<HomeScreen>
     _progress.removeStatusListener(_onSceneStatus);
     _selected.dispose();
     _fast.dispose();
+    _caption.dispose();
     _ring.dispose();
     _loop.dispose();
     _intro.dispose();
@@ -248,6 +263,7 @@ class _HomeScreenState extends State<HomeScreen>
     return BlocListener<ClockBloc, ClockState>(
       listener: (context, state) {
         _starting = false;
+        _syncCaption(state);
         if (state is ClockIdle) {
           final existing = state.conflictingLog;
           if (existing != null) {
@@ -286,6 +302,8 @@ class _HomeScreenState extends State<HomeScreen>
                   ringTurns: _ring,
                   ufoPose: _ufoPose,
                   onStartShift: _startShift,
+                  caption: _caption,
+                  captionHidden: () => _loopFromAngle != null,
                 ),
               ),
               Positioned.fill(

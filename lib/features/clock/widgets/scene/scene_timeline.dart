@@ -179,6 +179,13 @@ abstract final class ShiftTimeline {
     Keyframe(0.00469, 0),
     Keyframe(1, 0),
   ];
+  // Not in the Figma timeline: the caption waits for the landing, then fades
+  // in over the closing hold.
+  static const _caption = [
+    Keyframe(0, 0),
+    Keyframe(settledAt, 0),
+    Keyframe(1, 1),
+  ];
 
   static double translateX(double t) => sampleTrack(_tx, t);
   static double translateY(double t) => sampleTrack(_ty, t);
@@ -191,4 +198,8 @@ abstract final class ShiftTimeline {
   static double signScaleY(double t) => sampleTrack(_signScaleY, t);
   static double signLift(double t) => sampleTrack(_signLift, t);
   static double signTextOpacity(double t) => sampleTrack(_signText, t);
+
+  /// Opacity of the caption above the ring: 0 until the UFO has landed
+  /// ([settledAt]), 1 once the intro is over.
+  static double captionFade(double t) => sampleTrack(_caption, t);
 }

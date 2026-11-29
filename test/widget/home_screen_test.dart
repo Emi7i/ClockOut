@@ -6,6 +6,8 @@ import 'package:clock_app/domain/entities/log_entry.dart';
 import 'package:clock_app/features/clock/bloc/clock_bloc.dart';
 import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
 import 'package:clock_app/features/clock/screens/home_screen.dart';
+import 'package:clock_app/features/clock/widgets/scene/caption_pool.dart';
+import 'package:clock_app/features/clock/widgets/scene/shift_caption.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -169,6 +171,63 @@ void main() {
     // No card on screen to tap during the lap.
     expect(startShift, findsNothing);
     verifyNever(() => clockBloc.add(any(that: isA<ClockInRequested>())));
+  });
+
+  group('the caption above the ring', () {
+    final caption = find.byType(ShiftCaption);
+
+    String shown(WidgetTester t) =>
+        t.widget<ShiftCaption>(caption).text.value;
+
+    testWidgets('idle: no caption', (t) async {
+      await pumpHome(t);
+      await play(t, const Duration(milliseconds: 500));
+      expect(caption, findsNothing);
+    });
+
+    testWidgets('it appears only once the UFO has landed', (t) async {
+      await pumpHome(t);
+      emit(active(DateTime.now()));
+      // The intro is still flying (it lands at ~2.6 s of its 3 s).
+      await play(t, const Duration(milliseconds: 2000));
+      expect(caption, findsNothing);
+      await play(t, const Duration(milliseconds: 1500));
+      expect(caption, findsOneWidget);
+    });
+
+    testWidgets('reopening mid-shift shows the same caption straight away',
+        (t) async {
+      final since = DateTime.now().subtract(const Duration(hours: 3, minutes: 5));
+      current = active(since);
+      await pumpHome(t);
+      expect(caption, findsOneWidget);
+      expect(shown(t), CaptionPool.captionFor(since, 3));
+    });
+
+    testWidgets('every bloc tick re-reads the hour: a new hour, a new caption',
+        (t) async {
+      final since = DateTime.now().subtract(const Duration(minutes: 30));
+      current = active(since);
+      await pumpHome(t);
+      expect(shown(t), CaptionPool.captionFor(since, 0));
+
+      // The clock-in time is edited to 1 h 5 min ago (or an hour simply
+      // passes): the next tick lands in hour 1.
+      final earlier = DateTime.now().subtract(const Duration(hours: 1, minutes: 5));
+      emit(active(earlier));
+      await play(t, const Duration(milliseconds: 100));
+      expect(shown(t), CaptionPool.captionFor(earlier, 1));
+    });
+
+    testWidgets('clock-out clears it', (t) async {
+      current = active(DateTime.now().subtract(const Duration(hours: 8)));
+      await pumpHome(t);
+      expect(shown(t), isNotEmpty);
+
+      emit(idle());
+      await play(t, const Duration(milliseconds: 500));
+      expect(shown(t), isEmpty);
+    });
   });
 
   group('one entry per day', () {

@@ -48,6 +48,11 @@ class AppConstants {
   /// 1 = solid white. Change it here.
   static const double ringOpacity = 0.34;
 
+  /// The caption above the ring ("Feeding cats ..."): one loop of its dots
+  /// (none → . → .. → ...), and the cross-fade when the hour's caption changes.
+  static const Duration captionDotsLoop = Duration(milliseconds: 1600);
+  static const Duration captionChangeFade = Duration(milliseconds: 300);
+
   /// Vertical swipe distance (px, after the touch slop) that counts as a
   /// deliberate swipe. Only the direction matters, not speed or length.
   static const double sceneSwipeMinDistance = 24;

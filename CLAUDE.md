@@ -161,6 +161,18 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   (`shiftOrbitFraction`, `ufo_pose.dart`), never from an in-memory 8h
   animation, so it survives app restarts. It stays at the end until the user
   clocks out, then the clock-out sequence plays.
+- **Caption (Figma `90:990`):** "Feeding cats ..." curved above the dashed ring,
+  centred on its top (`ShiftCaption`, `curved_text.dart`: every glyph is placed
+  along the ring's ellipse once, only the dots are repainted). The three dots
+  loop none → . → .. → ... (`AppConstants.captionDotsLoop`). It fades in only
+  once the UFO has landed (`ShiftTimeline.captionFade`), hides during the
+  clock-out lap and follows the Day/Night fade with the rest of `ShiftLayer`.
+  The caption **changes every full hour of the shift** and is *calculated*,
+  never stored: `CaptionPool.captionAt(clockedInAt, now)` deals the 10
+  captions in an order seeded by the clock-in time (all ten before any repeat,
+  so none repeats inside an 8 h shift; same text after a restart). `HomeScreen`
+  re-reads it on every bloc tick. Not carried across shifts. Tune the distance
+  to the ring in `ShiftCaption.gap`.
 - **Debug (debug builds, shift active only):** a ×1/×`debugTimeScale` toggle
   and a "Clock out (debug)" button. Keep the button until a real End Shift
   button exists.

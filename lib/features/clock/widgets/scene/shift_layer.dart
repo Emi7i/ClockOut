@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../common_widgets/common_widgets.dart';
 import '../../../../core/constants/constants.dart';
 import 'scene_layout.dart';
 import 'scene_timeline.dart';
+import 'shift_caption.dart';
 import 'ufo_pose.dart';
 
 /// The shift UI layered over the backdrop: dashed ring, UFO with its beam, and
@@ -17,12 +19,18 @@ import 'ufo_pose.dart';
 /// [ufoPose] is asked on every frame. It returns the UFO's pose while it rides
 /// the ring (computed from the persisted clock-in time, never animated) or
 /// loops out at clock-out, and null to follow the [intro] timeline instead.
+///
+/// [caption] is the text curved above the ring (see [ShiftCaption]). It only
+/// appears once the UFO has landed, and [captionHidden] (asked on every frame)
+/// hides it while the UFO laps out at clock-out.
 class ShiftLayer extends StatelessWidget {
   final Animation<double> scene;
   final Animation<double> intro;
   final Animation<double> ringTurns;
   final UfoPose? Function()? ufoPose;
   final VoidCallback? onStartShift;
+  final ValueListenable<String>? caption;
+  final bool Function()? captionHidden;
 
   const ShiftLayer({
     super.key,
@@ -31,6 +39,8 @@ class ShiftLayer extends StatelessWidget {
     required this.ringTurns,
     this.ufoPose,
     this.onStartShift,
+    this.caption,
+    this.captionHidden,
   });
 
   @override
@@ -52,6 +62,7 @@ class ShiftLayer extends StatelessWidget {
                   clipBehavior: Clip.hardEdge,
                   children: [
                     _ring(l, t),
+                    _caption(l, t),
                     _ufo(l, t, ufoPose?.call()),
                     _card(l, t),
                   ],
@@ -79,6 +90,26 @@ class ShiftLayer extends StatelessWidget {
         dashLength: 6 * l.scale,
         color: Colors.white.withValues(alpha: opacity),
         turns: ringTurns.value,
+      ),
+    );
+  }
+
+  /// The caption on the ring: after the landing, behind the UFO, and out of
+  /// the way while the UFO laps at clock-out.
+  Widget _caption(SceneLayout l, double t) {
+    final text = caption;
+    final fade = ShiftTimeline.captionFade(t);
+    if (text == null || fade <= 0) return const SizedBox.shrink();
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: fade,
+          child: AnimatedOpacity(
+            opacity: (captionHidden?.call() ?? false) ? 0 : 1,
+            duration: const Duration(milliseconds: 250),
+            child: ShiftCaption(text: text, layout: l),
+          ),
+        ),
       ),
     );
   }

@@ -23,6 +23,15 @@ abstract final class AppTextStyles {
     color: Color(0xFFFFFFFF),
   );
 
+  /// The caption curved above the dashed ring ("Feeding cats ..."). Figma:
+  /// Iceland 16, white, no letter spacing (design px; scaled where it is used).
+  static const TextStyle shiftCaption = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 16,
+    color: Color(0xFFFFFFFF),
+  );
+
   /// Short label under a Night body (Vacation / Remote / Bonus).
   static const TextStyle trackLabel = TextStyle(
     decoration: TextDecoration.none,
