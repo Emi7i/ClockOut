@@ -23,6 +23,10 @@ class ShiftCaption extends StatefulWidget {
   /// dashed line.
   static const double gap = 14;
 
+  /// Text size in design pixels. Figma draws it at 16; it is 2 bigger here to
+  /// read better.
+  static const double fontSize = 18;
+
   @override
   State<ShiftCaption> createState() => _ShiftCaptionState();
 }
@@ -92,7 +96,8 @@ class _CaptionArcState extends State<_CaptionArc> {
       _builtFor = key;
       _glyphs = CurvedTextLayout.build(
         base: widget.text,
-        style: AppTextStyles.shiftCaption.copyWith(fontSize: l.s(16)),
+        style: AppTextStyles.shiftCaption
+            .copyWith(fontSize: l.s(ShiftCaption.fontSize)),
         // The ring's ellipse, a little bigger so the text rides above it.
         center: Offset(
           UfoGeometry.ringCenter.dx * l.scale,

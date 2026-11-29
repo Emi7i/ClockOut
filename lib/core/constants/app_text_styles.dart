@@ -24,11 +24,51 @@ abstract final class AppTextStyles {
   );
 
   /// The caption curved above the dashed ring ("Feeding cats ..."). Figma:
-  /// Iceland 16, white, no letter spacing (design px; scaled where it is used).
+  /// Iceland 16, white, no letter spacing; made 2 bigger (design px; scaled,
+  /// and sized by `ShiftCaption.fontSize`, where it is used).
   static const TextStyle shiftCaption = TextStyle(
     decoration: TextDecoration.none,
     fontFamily: _titleFont,
+    fontSize: 18,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// The label on the big glass sign once a shift runs ("Stop alarm", "End
+  /// shift"). Figma: Iceland 48, tracking 0.48; its two lines of "Stop alarm"
+  /// are 45 px apart (height 0.9375), tighter than Flutter's own line height
+  /// for this font (design px; scaled where it is used).
+  static const TextStyle shiftSign = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 48,
+    height: 0.9375,
+    letterSpacing: 0.48,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// The big countdown figures ("1 hour 31 min", "30 min 15sec"): Iceland 40.
+  static const TextStyle shiftTimer = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 40,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// The small lines of the running-shift screen ("remaining", "Next alarm
+  /// in", "Shift started at …"): Iceland 16.
+  static const TextStyle shiftSmall = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
     fontSize: 16,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// Label of the small glass buttons on the running-shift screen.
+  static const TextStyle pillLabel = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _font,
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
     color: Color(0xFFFFFFFF),
   );
 

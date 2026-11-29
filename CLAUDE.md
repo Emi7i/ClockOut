@@ -149,9 +149,9 @@ to Figma: tune values in code, in the one place noted below.
   screen asks first (`ClockInRequested(confirmedReplace: true)` after yes).
 - **During the shift** a timer counts down. The user can edit `clockedInAt`;
   the end time is recalculated and all pending alerts are rescheduled.
-- **At shift end** the UI switches to a large "Clock out" state with a
-  countdown to the next alert, and alerts repeat every `alarmDelayMinutes`
-  (e.g. 30) indefinitely until the user clocks out.
+- **At shift end** the home scene shows the "End shift" sign with a countdown
+  to the next alert (see `ShiftPanel` below), and alerts repeat every
+  `alarmDelayMinutes` (e.g. 30) indefinitely until the user clocks out.
 
 ### Home scene (`features/clock/screens/home_screen.dart`, `widgets/scene/`)
 One `progress` value (0 = Day, 1 = Night) drives every layer from the keyframe
@@ -176,10 +176,54 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   captions in an order seeded by the clock-in time (all ten before any repeat,
   so none repeats inside an 8 h shift; same text after a restart). `HomeScreen`
   re-reads it on every bloc tick. Not carried across shifts. Tune the distance
-  to the ring in `ShiftCaption.gap`.
+  to the ring in `ShiftCaption.gap` and the size in `ShiftCaption.fontSize`
+  (18: Figma's 16 plus 2).
+- **Running-shift screen (`ShiftPanel`, Figma `36:4521`, `90:777`, `94:2730`):**
+  everything around the landed UFO, picked by `shiftPanelMode(ClockActive)`;
+  it appears only once the UFO has landed (`ShiftTimeline.panelFade`), fades
+  with the Day scene and when the shift ends. It is dumb: it reports taps and
+  `HomeScreen` decides what they do.
+  - *running* (time left): "Change start time" (time picker, a future time
+    means yesterday: `pickedStartTime`, then `ClockInTimeEdited`), "Shift
+    started at 8:00 am", the time remaining (`DurationFormatter.remaining`,
+    rounded up to the minute) and "End shift early" (asks first, then
+    `ClockOutRequested`). This screen is drawn **1.4 times bigger than Figma**
+    (`_RunningScreen.size`); the longest countdown is shrunk to fit the width.
+    The two buttons use the exported art in `assets/buttons/` (3x PNGs with
+    border and corners; the label is a real `Text`). The End shift / Stop
+    alarm sign is **not** scaled.
+  - **Positions on both screens are plain design-pixel coordinates (the
+    388×764 frame), anchored to the bottom** (`SceneLayout.place(...,
+    bottomAnchored: true)`, constants at the top of `_RunningScreen` and
+    `_SignScreen`), like the Earth, the Night text and the caption: on a taller
+    phone the screen keeps its distance from the Earth and the extra room goes
+    above it, on a shorter one it moves up with the Earth **but never above
+    the top bar**: `SceneLayout.keepBelow(floor, designTop:)` raises the shift
+    just enough, the floor being the status bar + `AppDimensions.topBarHeight`
+    (76, a test checks it against the real bar) + `ShiftPanel.topBarGap`. The
+    sign does not jump when the button above it fades. On a very short phone
+    (360×640) the countdown then sits just above the caption. No offset formulas:
+    to move something, change its coordinate. Things tied to another thing
+    (the caption to the ring, the "Change start time" button to the sign)
+    stay computed from it.
+  - *over* (8 h done, nothing ringing): the glass "End shift" sign and "Next
+    alarm in 30 min 15sec" (this whole screen, ringing too, sits lower than
+    in Figma), with the same "Change start time"
+    button 28 px above the sign (`_SignScreen._pillGap`; it fades away while an alarm rings and back when it is stopped; the
+    bloc clears its ringing flag and old next alarm when the start is edited,
+    since that stops every alarm). The countdown is `ClockActive.nextAlarmIn` or, when
+    the bloc does not know it yet (after a restart), `nextAlarmAfter(...)` from
+    the clock. Tapping the sign clocks out (guarded against a double tap) and
+    the existing clock-out sequence brings the UFO home.
+  - *ringing*: the same sign says "Stop alarm" (`AlarmStopRequested`); once the
+    alarm is stopped it becomes "End shift" and the countdown fades in.
+  A ringing alarm sends the scene back to Day, and `AppShell` brings the Clock
+  tab to the front (closes the calendar and Settings). Each text line is placed
+  at its Figma position because Figma's line spacing for Iceland differs from
+  Flutter's.
 - **Debug (debug builds, shift active only):** a ×1/×`debugTimeScale` toggle
-  and a "Clock out (debug)" button. Keep the button until a real End Shift
-  button exists.
+  for the UFO's orbit (the timer and alarms keep real time; to preview the
+  shift-over state use "Change start time" ≥ 8 h ago).
 - **Night:** three bodies on vector orbits (`orbit_paths.dart`): Vacation
   (comet), Remote (comet) and Bonus (moon). Solid line behind a body, dashed
   ahead. Tap a body (≥48 px target) to select it: selection ring and its text
@@ -212,8 +256,10 @@ Alarm sound and notifications are decoupled:
 - Notifications (`flutter_local_notifications`) are **always** scheduled and
   wake the screen. Toggle on → paired with the alarm; off → a silent
   notification.
-- **"Stop the Alarm"** silences the current ring but keeps the user clocked in;
-  the countdown to the next repeat continues.
+- **"Stop alarm"** (the sign on the home scene; `AlarmRingingScreen` is no
+  longer pushed, the file is unused) silences the current ring but keeps the
+  user clocked in; the countdown to the next repeat continues and the sign
+  becomes "End shift".
 - The loop survives app kills: dismissing a notification while the app is dead
   reads its payload (delay, sound preference) and schedules the next repeat.
 - The active session and alarm toggle are persisted in SQLite, so reopening
@@ -235,8 +281,8 @@ Alarm sound and notifications are decoupled:
   can't scroll the agenda to it (it isn't in the shown month).
 - **Redesign:** bring Logs and Settings screens to the new Figma style; add the
   new nav bar (`AppNavBar` is still used by Logs and Settings).
-- **Home scene:** the home scene has no alarm-toggle UI yet (`AlarmToggle` in `common_widgets` is unused). Replace
-  the debug controls with a real End Shift button.
+- **Home scene:** the home scene has no alarm-toggle UI yet (`AlarmToggle` in
+  `common_widgets` is unused). `AlarmRingingScreen` is unused and can go.
 - **Adjust the bank:** `AdjustBankUseCase` exists but no screen uses it yet
   (planned: a Settings row that asks for the balance you want).
 - **Vacation cat is a placeholder** (`assets/cats/vacation_cat*.svg`) — replace

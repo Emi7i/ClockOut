@@ -7,7 +7,6 @@ import '../features/calendar/bloc/calendar_bloc.dart';
 import '../features/calendar/screens/calendar_screen.dart';
 import '../features/clock/bloc/clock_bloc.dart';
 import '../features/clock/bloc/night_stats_cubit.dart';
-import '../features/clock/screens/alarm_ringing_screen.dart';
 import '../features/clock/screens/home_screen.dart';
 import '../features/logs/bloc/logs_bloc.dart';
 import '../features/logs/screens/logs_screen.dart';
@@ -34,7 +33,6 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _navIndex = 0;
   bool _showSettings = false;
-  bool _ringingScreenOpen = false;
 
   @override
   void initState() {
@@ -97,21 +95,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return BlocListener<ClockBloc, ClockState>(
+      // The "Stop alarm" sign lives on the home scene, so when an alarm starts
+      // to ring bring that scene to the front: close the calendar and Settings
+      // and show the Clock tab.
       listenWhen: (previous, current) =>
-          _isRinging(previous) != _isRinging(current),
+          !_isRinging(previous) && _isRinging(current),
       listener: (context, state) {
-        final navigator = Navigator.of(context, rootNavigator: true);
-        if (_isRinging(state) && !_ringingScreenOpen) {
-          _ringingScreenOpen = true;
-          navigator
-              .push(MaterialPageRoute(
-                builder: (_) => const AlarmRingingScreen(),
-                fullscreenDialog: true,
-              ))
-              .then((_) => _ringingScreenOpen = false);
-        } else if (!_isRinging(state) && _ringingScreenOpen) {
-          _ringingScreenOpen = false;
-          navigator.pop();
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        if (_navIndex != 0 || _showSettings) {
+          setState(() {
+            _navIndex = 0;
+            _showSettings = false;
+          });
         }
       },
       child: _buildBody(),

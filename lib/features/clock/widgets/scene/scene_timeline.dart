@@ -186,6 +186,12 @@ abstract final class ShiftTimeline {
     Keyframe(settledAt, 0),
     Keyframe(1, 1),
   ];
+  // Same for the buttons and timer around the landed UFO.
+  static const _panel = [
+    Keyframe(0, 0),
+    Keyframe(settledAt, 0),
+    Keyframe(1, 1),
+  ];
 
   static double translateX(double t) => sampleTrack(_tx, t);
   static double translateY(double t) => sampleTrack(_ty, t);
@@ -202,4 +208,8 @@ abstract final class ShiftTimeline {
   /// Opacity of the caption above the ring: 0 until the UFO has landed
   /// ([settledAt]), 1 once the intro is over.
   static double captionFade(double t) => sampleTrack(_caption, t);
+
+  /// Opacity of the running-shift panel (timer, buttons, End shift / Stop
+  /// alarm card): 0 until the UFO has landed, 1 once the intro is over.
+  static double panelFade(double t) => sampleTrack(_panel, t);
 }

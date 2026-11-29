@@ -22,6 +22,9 @@ abstract final class AppColors {
   /// Subtle ring around the selected Night body.
   static const Color selectionRing = Color(0x80FFFFFF);
 
+  /// The quieter line of the running-shift screen ("Shift started at …").
+  static const Color shiftMuted = Color(0xFFBFBFBF);
+
   /// Bottom navigation bar background
   static const Color navBar = Color(0xFF343A40);
 

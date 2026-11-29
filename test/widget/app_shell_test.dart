@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -5,10 +6,14 @@ import 'package:clock_app/app_shell.dart';
 import 'package:clock_app/domain/repositories/log_repository.dart';
 import 'package:clock_app/domain/use_cases/get_logs_use_case.dart';
 import 'package:clock_app/domain/use_cases/get_starting_balance_use_case.dart';
+import 'package:clock_app/features/calendar/screens/calendar_screen.dart';
 import 'package:clock_app/features/clock/bloc/clock_bloc.dart';
 import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
+import 'package:clock_app/features/clock/screens/alarm_ringing_screen.dart';
+import 'package:clock_app/features/clock/screens/home_screen.dart';
 import 'package:clock_app/features/logs/bloc/logs_bloc.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
+import 'package:clock_app/features/settings/screens/settings_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,9 +41,17 @@ class _MockLogRepository extends Mock implements LogRepository {}
 void main() {
   setUpAll(() => registerFallbackValue(const ClockStarted()));
 
-  testWidgets(
-      'closing the calendar recalculates the Night stats (a remote day added '
-      'there must move the comet at once)', (tester) async {
+  late _MockClockBloc clockBloc;
+  late _MockNightStats nightStats;
+  late StreamController<ClockState> states;
+  late ClockState current;
+
+  void emit(ClockState s) {
+    current = s;
+    states.add(s);
+  }
+
+  Future<void> pumpShell(WidgetTester tester, {ClockState? initial}) async {
     await tester.runAsync(() async {
       final dir = Platform.environment['FLUTTER_ROOT'] ?? '';
       final roboto = FontLoader('Roboto');
@@ -59,14 +72,16 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
-    final clockBloc = _MockClockBloc();
+    clockBloc = _MockClockBloc();
     final settingsBloc = _MockSettingsBloc();
     final logsBloc = _MockLogsBloc();
-    final nightStats = _MockNightStats();
+    nightStats = _MockNightStats();
     final getLogs = _MockGetLogs();
-    when(() => clockBloc.state)
-        .thenReturn(ClockIdle(currentTime: DateTime(2026, 11, 24, 9)));
-    when(() => clockBloc.stream).thenAnswer((_) => const Stream.empty());
+    states = StreamController<ClockState>.broadcast();
+    addTearDown(states.close);
+    current = initial ?? ClockIdle(currentTime: DateTime(2026, 11, 24, 9));
+    when(() => clockBloc.state).thenAnswer((_) => current);
+    when(() => clockBloc.stream).thenAnswer((_) => states.stream);
     when(() => settingsBloc.state).thenReturn(const SettingsLoaded(
       accentColor: Color(0xFF3685DF),
       is12HourFormat: true,
@@ -92,6 +107,25 @@ void main() {
     ));
     await tester.pump();
     clearInteractions(nightStats);
+  }
+
+  ClockActive running() => ClockActive(
+        currentTime: DateTime.now(),
+        clockedInAt: DateTime.now().subtract(const Duration(hours: 5)),
+        remaining: const Duration(hours: 3),
+      );
+
+  ClockActive ringing() => ClockActive(
+        currentTime: DateTime.now(),
+        clockedInAt: DateTime.now().subtract(const Duration(hours: 8, minutes: 1)),
+        remaining: Duration.zero,
+        isRinging: true,
+      );
+
+  testWidgets(
+      'closing the calendar recalculates the Night stats (a remote day added '
+      'there must move the comet at once)', (tester) async {
+    await pumpShell(tester);
 
     // Open the calendar, then close it again.
     await tester.tap(find.bySemanticsLabel('Calendar'));
@@ -102,5 +136,68 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     verify(() => nightStats.refresh()).called(1);
+  });
+
+  group('an alarm that rings', () {
+    testWidgets('no separate ringing page opens: the home scene has the '
+        '"Stop alarm" sign', (tester) async {
+      await pumpShell(tester, initial: running());
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.text('Stop alarm'), findsNothing);
+
+      emit(ringing());
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(AlarmRingingScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.text('Stop alarm'), findsOneWidget);
+    });
+
+    testWidgets('it brings the home scene to the front: the calendar closes',
+        (tester) async {
+      await pumpShell(tester, initial: running());
+      await tester.tap(find.bySemanticsLabel('Calendar'));
+      // A new page is laid out off screen for a frame before it shows.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(CalendarScreen), findsOneWidget);
+
+      emit(ringing());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+
+      expect(find.byType(CalendarScreen), findsNothing);
+      expect(find.text('Stop alarm'), findsOneWidget);
+      // Closing the calendar still recalculates the Night stats.
+      verify(() => nightStats.refresh()).called(greaterThanOrEqualTo(1));
+    });
+
+    testWidgets('it closes Settings too', (tester) async {
+      await pumpShell(tester, initial: running());
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.text('Stop alarm'), findsNothing);
+
+      emit(ringing());
+      await tester.pump(const Duration(milliseconds: 700));
+
+      expect(find.byType(SettingsScreen), findsNothing);
+      expect(find.text('Stop alarm'), findsOneWidget);
+    });
+
+    testWidgets('a ring that was already going does not close pages again',
+        (tester) async {
+      await pumpShell(tester, initial: ringing());
+      expect(find.text('Stop alarm'), findsOneWidget);
+
+      // Open Settings while it rings: later ticks of the same ring (the bloc
+      // reports every second) must not slam it shut.
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await tester.pump(const Duration(milliseconds: 500));
+      emit(ringing());
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    });
   });
 }

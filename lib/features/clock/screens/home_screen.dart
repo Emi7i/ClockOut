@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../common_widgets/common_widgets.dart';
 import '../../../core/constants/constants.dart';
 import '../../../core/utils/date_formatter.dart';
+import '../../../core/utils/shift_time.dart';
 import '../../settings/bloc/settings_bloc.dart';
 import '../../../domain/entities/log_entry.dart';
 import '../bloc/clock_bloc.dart';
@@ -20,6 +21,7 @@ import '../widgets/scene/scene_swipe.dart';
 import '../widgets/scene/scene_timeline.dart';
 import '../widgets/scene/shift_clock.dart';
 import '../widgets/scene/shift_layer.dart';
+import '../widgets/scene/shift_panel.dart';
 import '../widgets/scene/ufo_pose.dart';
 
 /// ─────────────────────────────────────────────────────────────
@@ -98,6 +100,16 @@ class _HomeScreenState extends State<HomeScreen>
         : '';
   }
 
+  /// True while an alarm is ringing; the scene returns to Day when one starts,
+  /// because the Stop alarm sign lives on the Day side.
+  bool _wasRinging = false;
+
+  /// True from the tap on End shift until the shift is over, so a double tap
+  /// cannot clock out twice (the second would find no shift to end).
+  bool _ending = false;
+
+  bool _isRinging(ClockState state) => state is ClockActive && state.isRinging;
+
   @override
   void initState() {
     super.initState();
@@ -105,6 +117,7 @@ class _HomeScreenState extends State<HomeScreen>
     // no intro, go straight to the "shift running" state.
     if (context.read<ClockBloc>().state is ClockActive) _intro.value = 1;
     _syncCaption(context.read<ClockBloc>().state);
+    _wasRinging = _isRinging(context.read<ClockBloc>().state);
     // The moon shows the real bank: read it when the screen opens, and again
     // whenever the scene starts moving to Night (a log may have changed since,
     // e.g. edited in the calendar).
@@ -220,6 +233,86 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  /// The Day↔Night scene runs to Day when an alarm starts to ring (at the same
+  /// constant speed as a swipe).
+  void _showDayForAlarm() {
+    final from = _progress.value;
+    if (from <= 0) return;
+    _progress.animateTo(
+      0,
+      duration: AppConstants.sceneDuration * from,
+      curve: Curves.linear,
+    );
+  }
+
+  /// "Change start time": pick a time of day; the bloc moves the clock-in
+  /// there, recalculates the end of the shift and re-schedules the alarms.
+  Future<void> _changeStartTime() async {
+    final bloc = context.read<ClockBloc>();
+    final state = bloc.state;
+    if (state is! ClockActive) return;
+    final settings = context.read<SettingsBloc>().state;
+    final is12Hour = settings is SettingsLoaded ? settings.is12HourFormat : true;
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(state.clockedInAt),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: !is12Hour),
+        child: child!,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    bloc.add(ClockInTimeEdited(
+      pickedStartTime(picked.hour, picked.minute, DateTime.now()),
+    ));
+  }
+
+  /// "End shift early" asks first: it clocks out now and saves the shift (or,
+  /// inside the grace period, throws it away).
+  Future<void> _confirmEndEarly() async {
+    final state = context.read<ClockBloc>().state;
+    if (state is! ClockActive) return;
+    final tooShort =
+        DateTime.now().difference(state.clockedInAt) < AppConstants.clockOutGracePeriod;
+
+    final end = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('End shift early?'),
+        content: Text(
+          tooShort
+              ? 'This shift is shorter than '
+                  '${AppConstants.clockOutGracePeriod.inMinutes} minutes, so it '
+                  'will not be saved.'
+              : 'Your shift ends now. The time you are short is taken from '
+                  'your bonus balance.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('End shift'),
+          ),
+        ],
+      ),
+    );
+    if (end == true && mounted) _endShift();
+  }
+
+  /// Clock out. The UFO's way home starts when the bloc reports the shift over
+  /// (see the listener in [build]).
+  void _endShift() {
+    if (_ending) return;
+    _ending = true;
+    context.read<ClockBloc>().add(const ClockOutRequested());
+  }
+
+  void _stopAlarm() => context.read<ClockBloc>().add(const AlarmStopRequested());
+
   void _showTooShortToast() {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -264,6 +357,10 @@ class _HomeScreenState extends State<HomeScreen>
       listener: (context, state) {
         _starting = false;
         _syncCaption(state);
+        if (state is ClockIdle) _ending = false;
+        final ringing = _isRinging(state);
+        if (ringing && !_wasRinging) _showDayForAlarm();
+        _wasRinging = ringing;
         if (state is ClockIdle) {
           final existing = state.conflictingLog;
           if (existing != null) {
@@ -307,6 +404,25 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ),
               Positioned.fill(
+                child: BlocBuilder<ClockBloc, ClockState>(
+                  builder: (context, state) => ShiftPanel(
+                    scene: _progress,
+                    intro: _intro,
+                    active: state is ClockActive ? state : null,
+                    is12Hour: is12Hour,
+                    alarmRepeat: Duration(
+                      minutes: settings is SettingsLoaded
+                          ? settings.alarmDelayMinutes
+                          : 30,
+                    ),
+                    onChangeStart: _changeStartTime,
+                    onEndEarly: _confirmEndEarly,
+                    onStopAlarm: _stopAlarm,
+                    onEndShift: _endShift,
+                  ),
+                ),
+              ),
+              Positioned.fill(
                 child: NightReadout(
                   scene: _progress,
                   values: stats,
@@ -334,8 +450,8 @@ class _HomeScreenState extends State<HomeScreen>
   }
 }
 
-/// Temporary, debug builds only: the End Shift button does not exist yet, and
-/// the time scale lets an 8 h shift be watched in about 30 s.
+/// Debug builds only: the time scale lets the UFO's 8 h orbit be watched in
+/// about 30 s. (The timer and the alarms keep real time.)
 class _DebugControls extends StatelessWidget {
   final ValueNotifier<bool> fast;
   const _DebugControls({required this.fast});
@@ -357,11 +473,6 @@ class _DebugControls extends StatelessWidget {
               child:
                   Text(on ? '×${AppConstants.debugTimeScale.round()}' : '×1'),
             ),
-          ),
-          TextButton(
-            onPressed: () =>
-                context.read<ClockBloc>().add(const ClockOutRequested()),
-            child: const Text('Clock out (debug)'),
           ),
         ],
       ),

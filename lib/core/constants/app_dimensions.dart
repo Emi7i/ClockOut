@@ -7,6 +7,12 @@ abstract final class AppDimensions {
   static const double screenPaddingH = 20.0;
   static const double screenPaddingV = 18.0;
 
+  /// Height of `AppTopBar` below the status bar: its padding top and bottom
+  /// (2 × [screenPaddingV]) plus the 28 px clock line (40 px with the theme's
+  /// line height). Things that must stay clear of the top bar use it; a test
+  /// keeps it honest.
+  static const double topBarHeight = 76.0;
+
   // ── Border radius ─────────────────────────────────────────
   static const double radiusSm = 8.0;
   static const double radiusMd = 14.0;

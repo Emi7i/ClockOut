@@ -149,7 +149,12 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
       final activeState = state as ClockActive;
       await _repository.updateActiveClockInTime(event.newTime);
 
+      // This stops every alarm, one that is ringing included, so the shift is
+      // no longer ringing and the old "next alarm" no longer counts. (The
+      // shift can be edited from the "End shift" and "Stop alarm" screens.)
       await _notificationService.cancelAllShiftNotifications();
+      _isRinging = false;
+      _nextAlarmAt = null;
       scheduleNextAlarm();
 
       emit(_buildActiveState(event.newTime, activeState.alarmEnabled));
