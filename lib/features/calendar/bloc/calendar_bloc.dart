@@ -3,6 +3,7 @@ import '../../../core/utils/month_grid.dart';
 import '../../../domain/entities/log_entry.dart';
 import '../../../domain/repositories/log_repository.dart';
 import '../../../domain/use_cases/get_logs_use_case.dart';
+import '../../../domain/use_cases/get_starting_balance_use_case.dart';
 import '../cat_assets.dart';
 
 part 'calendar_event.dart';
@@ -15,13 +16,16 @@ part 'calendar_state.dart';
 /// ─────────────────────────────────────────────────────────────
 class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
   final GetLogsUseCase _getLogs;
+  final GetStartingBalanceUseCase _getStartingBalance;
   final LogRepository _repository;
 
   CalendarBloc({
     required GetLogsUseCase getLogs,
+    required GetStartingBalanceUseCase getStartingBalance,
     required LogRepository repository,
     DateTime? today,
   })  : _getLogs = getLogs,
+        _getStartingBalance = getStartingBalance,
         _repository = repository,
         super(_initialState(today ?? DateTime.now())) {
     on<CalendarStarted>(_onStarted);
@@ -116,7 +120,11 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
 
   Future<void> _reload(Emitter<CalendarState> emit) async {
     final entries = await _getLogs();
-    emit(state.copyWith(logByDay: _indexByDay(entries), isLoading: false));
+    emit(state.copyWith(
+      logByDay: _indexByDay(entries),
+      startingBalance: await _getStartingBalance(),
+      isLoading: false,
+    ));
   }
 
   static Map<DateTime, LogEntry> _indexByDay(List<LogEntry> entries) => {

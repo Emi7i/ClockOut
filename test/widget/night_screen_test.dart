@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:clock_app/domain/entities/log_entry.dart';
+import 'package:clock_app/domain/repositories/log_repository.dart';
 import 'package:clock_app/domain/tracks/bonus_track.dart';
 import 'package:clock_app/domain/tracks/remote_track.dart';
 import 'package:clock_app/domain/tracks/vacation_track.dart';
+import 'package:clock_app/domain/use_cases/get_logs_use_case.dart';
 import 'package:clock_app/features/clock/bloc/clock_bloc.dart';
-import 'package:clock_app/features/clock/fake_track_stats.dart';
+import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
 import 'package:clock_app/features/clock/screens/home_screen.dart';
 import 'package:clock_app/features/clock/widgets/scene/night_readout.dart';
 import 'package:clock_app/features/clock/widgets/scene/night_track_values.dart';
@@ -18,6 +21,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../helpers/memory_bank_repository.dart';
 
 class _MockClockBloc extends MockBloc<ClockEvent, ClockState>
     implements ClockBloc {}
@@ -47,11 +52,10 @@ Future<void> _loadFonts(WidgetTester tester) async {
 NightTrackValues stats({
   Duration bank = const Duration(hours: 11),
   int used = 8,
-  int converted = 0,
   bool remoteAvailable = true,
 }) =>
     NightTrackValues(
-      vacation: vacationStatus(usedDays: used, convertedDays: converted),
+      vacation: vacationStatus(takenDays: used),
       remote: RemoteStatus(available: remoteAvailable),
       bonus: bonusStatus(bank),
     );
@@ -61,7 +65,6 @@ Finder body(NightBody b) => find.byKey(ValueKey('night-body-${b.name}'));
 void main() {
   group('Night bodies and readout', () {
     late ValueNotifier<NightBody> selected;
-    var converts = 0;
 
     Future<void> pumpNight(
       WidgetTester tester,
@@ -74,7 +77,6 @@ void main() {
       addTearDown(tester.view.reset);
       selected = ValueNotifier<NightBody>(NightBody.bonus);
       addTearDown(selected.dispose);
-      converts = 0;
       final sceneAnim = AlwaysStoppedAnimation<double>(scene);
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -92,7 +94,6 @@ void main() {
                 scene: sceneAnim,
                 values: values,
                 selected: selected,
-                onConvert: () => converts++,
               ),
             ),
           ]),
@@ -164,29 +165,13 @@ void main() {
       expect(ringOpacity(), 1); // still exactly one ring
     });
 
-    testWidgets('Convert shows only for Bonus', (t) async {
-      await pumpNight(t, stats());
-      expect(find.text('Convert'), findsOneWidget);
+    testWidgets('there is no Convert button: vacation days are fixed',
+        (t) async {
+      await pumpNight(t, stats(bank: const Duration(hours: 11)));
+      expect(find.text('Convert'), findsNothing);
       await t.tap(body(NightBody.vacation));
       await t.pumpAndSettle();
       expect(find.text('Convert'), findsNothing);
-      await t.tap(body(NightBody.bonus));
-      await t.pumpAndSettle();
-      expect(find.text('Convert'), findsOneWidget);
-    });
-
-    testWidgets('Convert is enabled from 8 h and reports a tap', (t) async {
-      await pumpNight(t, stats(bank: const Duration(hours: 8)));
-      await t.tap(find.text('Convert'));
-      expect(converts, 1);
-    });
-
-    testWidgets('Convert is disabled below 8 h', (t) async {
-      await pumpNight(
-          t, stats(bank: const Duration(hours: 7, minutes: 59)));
-      expect(find.text('Convert'), findsOneWidget);
-      await t.tap(find.text('Convert'));
-      expect(converts, 0);
     });
 
     testWidgets('nothing reacts before the Night scene is shown', (t) async {
@@ -209,18 +194,36 @@ void main() {
     });
   });
 
-  group('Convert flow on the home screen', () {
+  group('Night on the home screen (real bank, in-memory logs)', () {
     late _MockClockBloc clockBloc;
     late _MockSettingsBloc settingsBloc;
-    late Duration savedBank;
-    late int savedConverted;
+    late _MemoryLogRepository memory;
+    late NightStatsCubit stats;
 
     setUp(() {
-      savedBank = FakeTrackStats.bonusBalance;
-      savedConverted = FakeTrackStats.vacationConvertedDays;
-      FakeTrackStats.bonusBalance = const Duration(hours: 11);
-      FakeTrackStats.vacationConvertedDays = 0;
-      FakeTrackStats.vacationUsedDays = 8;
+      // One normal day that earned 11 h of bonus: the bank is 11 h. Eight
+      // vacation days taken this year, and no remote day yet this week.
+      memory = _MemoryLogRepository([
+        for (var d = 2; d < 10; d++)
+          LogEntry.manual(
+            type: LogType.vacation,
+            day: DateTime(2026, 3, d),
+            shiftDuration: const Duration(hours: 8),
+          ),
+        LogEntry(
+          id: 1,
+          date: DateTime(2026, 11, 20),
+          bonusTime: const Duration(hours: 11),
+          userEdited: false,
+          onlineWork: false,
+        ),
+      ]);
+      // "Now" is Tuesday 2026-11-24, so the logs above are this year's.
+      stats = NightStatsCubit(
+        getLogs: GetLogsUseCase(memory),
+        getStartingBalance: zeroStartingBalance(),
+        now: () => DateTime(2026, 11, 24, 9),
+      );
 
       clockBloc = _MockClockBloc();
       settingsBloc = _MockSettingsBloc();
@@ -234,13 +237,17 @@ void main() {
       ));
     });
 
-    tearDown(() {
-      FakeTrackStats.bonusBalance = savedBank;
-      FakeTrackStats.vacationConvertedDays = savedConverted;
-    });
+    /// A widget test that also stops the cubit's midnight timer before it
+    /// ends (a pending timer fails a widget test; close is not awaited, since
+    /// a close future never completes in fake time).
+    void nightTest(String name, Future<void> Function(WidgetTester) body) =>
+        testWidgets(name, (t) async {
+          await body(t);
+          unawaited(stats.close());
+        });
 
     Future<void> openNight(WidgetTester tester) async {
-        await _loadFonts(tester);
+      await _loadFonts(tester);
       tester.view.physicalSize = const Size(388 * 2, 764 * 2);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
@@ -249,6 +256,7 @@ void main() {
           providers: [
             BlocProvider<ClockBloc>.value(value: clockBloc),
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            BlocProvider<NightStatsCubit>.value(value: stats),
           ],
           child: HomeScreen(onSettingsTap: () {}, onCalendarTap: () {}),
         ),
@@ -264,40 +272,76 @@ void main() {
       }
     }
 
-    testWidgets('Convert asks first; Cancel changes nothing', (t) async {
+    nightTest('the readout shows the real bank from the logs', (t) async {
       await openNight(t);
-      expect(find.text('11h = 1 day ready + 3h'), findsOneWidget);
-
-      await t.tap(find.text('Convert'));
-      await t.pump(const Duration(milliseconds: 400)); // dialog opens
-      expect(find.text('Convert 8 h into 1 vacation day?'), findsOneWidget);
-      expect(find.textContaining('11h → 3h'), findsOneWidget);
-      expect(find.textContaining('22 → 23'), findsOneWidget);
-
-      await t.tap(find.text('Cancel'));
-      await t.pump(const Duration(milliseconds: 400));
-      expect(FakeTrackStats.bonusBalance, const Duration(hours: 11));
-      expect(FakeTrackStats.vacationConvertedDays, 0);
       expect(find.text('11h = 1 day ready + 3h'), findsOneWidget);
     });
 
-    testWidgets('confirming converts 8 h into 1 vacation day', (t) async {
+    nightTest('vacation and remote come from the logs, not made-up values',
+        (t) async {
       await openNight(t);
-      await t.tap(find.text('Convert'));
+
+      await t.tap(find.byKey(const ValueKey('night-body-vacation')));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('14 of 22 left'), findsOneWidget); // 8 taken
+
+      await t.tap(find.byKey(const ValueKey('night-body-remote')));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('1 left this week'), findsOneWidget);
+
+      // A remote day is logged this week (Monday): it is used up.
+      memory.logs.add(LogEntry.manual(
+        type: LogType.remote,
+        day: DateTime(2026, 11, 23),
+        shiftDuration: const Duration(hours: 8),
+      ));
+      await stats.refresh();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('0 left this week'), findsOneWidget);
+    });
+
+    nightTest('no Convert button on the home screen', (t) async {
+      await openNight(t);
+      expect(find.text('Convert'), findsNothing);
+    });
+
+    nightTest('the moon follows a log that changes the bank', (t) async {
+      await openNight(t);
+      expect(find.text('11h = 1 day ready + 3h'), findsOneWidget);
+
+      // A shift ended early: 8 h less. The bank is read again.
+      memory.logs.add(LogEntry(
+        id: 2,
+        date: DateTime(2026, 11, 21),
+        bonusTime: const Duration(hours: -8),
+        userEdited: false,
+        onlineWork: false,
+      ));
+      await stats.refresh();
       await t.pump(const Duration(milliseconds: 400));
 
-      // The dialog's own "Convert" is the second one on screen.
-      await t.tap(find.text('Convert').last);
-      await t.pump(const Duration(milliseconds: 400));
-
-      expect(FakeTrackStats.bonusBalance, const Duration(hours: 3));
-      expect(FakeTrackStats.vacationConvertedDays, 1);
-      // The readout redraws with the new bank; 3 h is below a day.
       expect(find.text('3h · 5h to the next day'), findsOneWidget);
-      // ... and the vacation total now has the extra day.
-      await t.tap(body(NightBody.vacation));
-      await t.pump(const Duration(milliseconds: 400));
-      expect(find.text('15 of 23 left'), findsOneWidget);
     });
   });
+}
+
+/// The logs, in memory: just enough of a [LogRepository] for the Night stats.
+class _MemoryLogRepository implements LogRepository {
+  final List<LogEntry> logs;
+  _MemoryLogRepository(List<LogEntry> initial) : logs = List.of(initial);
+
+  @override
+  Future<List<LogEntry>> getLogs() async => List.of(logs);
+
+  @override
+  Future<void> addLog(LogEntry entry) async => logs.add(entry);
+
+  @override
+  Future<void> deleteAllLogs() async => logs.clear();
+
+  @override
+  Future<void> deleteLog(int id) async => logs.removeWhere((l) => l.id == id);
+
+  @override
+  Future<void> updateLog(LogEntry entry) async {}
 }

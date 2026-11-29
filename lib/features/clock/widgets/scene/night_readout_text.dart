@@ -13,8 +13,8 @@ String nightBodyLabel(NightBody body) => switch (body) {
       NightBody.bonus => 'Bonus',
     };
 
-/// "14 of 22 left": days not yet taken, out of the days available (the yearly
-/// allowance plus every day converted from bonus hours).
+/// "14 of 22 left": days not yet taken this year, out of the fixed yearly
+/// allowance.
 String vacationReadout(VacationStatus s) =>
     '${s.daysLeft} of ${s.daysAvailable} left';
 
@@ -24,7 +24,7 @@ String remoteReadout(RemoteStatus s) =>
     '${s.available ? 1 : 0} left this week';
 
 /// "11h = 1 day ready + 3h": the bank and how it splits into vacation days
-/// that can be converted now plus what is left over. Below one day it says how
+/// the bank could pay for now plus what is left over. Below one day it says how
 /// far off the next one is, and an overdrawn bank says so.
 String bonusReadout(BonusStatus s) {
   if (s.balance < Duration.zero) {
@@ -60,12 +60,3 @@ String nightReadout(NightBody body, NightTrackValues values) =>
       NightBody.remote => remoteReadout(values.remote),
       NightBody.bonus => bonusReadout(values.bonus),
     };
-
-/// What a conversion would do, for the confirmation dialog.
-String convertSummary(NightTrackValues values) {
-  final before = values.bonus.balance;
-  final after = before - AppConstants.bonusPerVacationDay;
-  final days = values.vacation.daysAvailable;
-  return 'Bonus bank: ${formatHours(before)} → ${formatHours(after)}\n'
-      'Vacation days available: $days → ${days + 1}';
-}

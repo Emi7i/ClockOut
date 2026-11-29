@@ -1,7 +1,6 @@
 class AppConstants {
-  static const String appName = 'ClockOut';
   static const String dbName = 'clockout_database.db';
-  static const int dbVersion = 3;
+  static const int dbVersion = 4;
 
   /// Standard shift length. Single source of truth for both alarm
   /// scheduling (ClockBloc) and log bonus-time calculation.
@@ -9,11 +8,21 @@ class AppConstants {
   //static const Duration shiftDuration = Duration(seconds: 30);
   static const Duration shiftDuration = Duration(hours: 8);
 
-  /// Vacation days a year, before any bonus hours are converted into days.
+  /// Grace period for a clock-out. A shift that ends sooner than this after
+  /// clocking in is thrown away instead of being written to the logs, so a
+  /// mistaken Start Shift leaves no trace. A shift of exactly this long is kept.
+  static const Duration clockOutGracePeriod = Duration(minutes: 10);
+
+  /// Vacation days a year. Fixed: the count starts again on January 1.
   static const int annualVacationDays = 22;
 
-  /// Bonus hours that can be converted into one vacation day.
+  /// Bonus hours that pay for one vacation day taken from the bank: the length
+  /// of one lap of the Night moon, and what "N days ready" counts in.
   static const Duration bonusPerVacationDay = Duration(hours: 8);
+
+  /// When a remote day starts. A remote day is stored as a regular shift of
+  /// exactly [shiftDuration] from this time (bonus 0).
+  static const Duration remoteDayStart = Duration(hours: 9);
 
   /// Length of the Figma Day→Night timeline (1.39559 s). The scene
   /// controller's 0..1 value maps linearly onto it.

@@ -17,9 +17,20 @@ final class ClockIdle extends ClockState {
   final DateTime currentTime;
   final bool alarmEnabled;
 
+  /// Set when the user tried to start a shift but today already has a log
+  /// entry: the shift was NOT started and the UI should ask whether to
+  /// replace this entry.
+  final LogEntry? conflictingLog;
+
+  /// True on the state right after a shift was ended inside the grace period
+  /// and therefore not saved (the UI says so once).
+  final bool sessionTooShort;
+
   const ClockIdle({
     required this.currentTime,
     this.alarmEnabled = false,
+    this.conflictingLog,
+    this.sessionTooShort = false,
   });
 }
 

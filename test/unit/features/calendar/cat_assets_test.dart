@@ -53,16 +53,24 @@ void main() {
     expect(CatAssets.forLog(vacation), CatAssets.vacation);
   });
 
-  test('manual logs: remote/vacation have no times or bonus; normal computes it', () {
+  test('manual logs: remote is an 8 h shift, vacation has no times; none has a bonus; normal computes it', () {
     final remote = LogEntry.manual(
       type: LogType.remote,
       day: DateTime(2026, 11, 23, 14),
       shiftDuration: const Duration(hours: 8),
     );
     expect(remote.onlineWork, isTrue);
-    expect(remote.clockedInTime, isNull);
+    expect(remote.duration, const Duration(hours: 8));
     expect(remote.bonusTime, Duration.zero);
     expect(remote.date, DateTime(2026, 11, 23));
+
+    final vacation = LogEntry.manual(
+      type: LogType.vacation,
+      day: DateTime(2026, 11, 23, 14),
+      shiftDuration: const Duration(hours: 8),
+    );
+    expect(vacation.clockedInTime, isNull);
+    expect(vacation.bonusTime, Duration.zero);
 
     final normal = LogEntry.manual(
       type: LogType.normal,

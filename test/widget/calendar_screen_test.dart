@@ -18,6 +18,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/memory_bank_repository.dart';
+
 class _MockGetLogs extends Mock implements GetLogsUseCase {}
 
 class _MockLogRepository extends Mock implements LogRepository {}
@@ -90,6 +92,7 @@ void main() {
         create: (_) =>
             CalendarBloc(
               getLogs: getLogs,
+              getStartingBalance: zeroStartingBalance(),
               repository: repository,
               today: DateTime(2026, 11, 23),
             )

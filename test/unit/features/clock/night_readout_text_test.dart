@@ -14,15 +14,11 @@ void main() {
 
   group('vacation', () {
     test('14 of 22 left', () {
-      expect(vacationReadout(vacationStatus(usedDays: 8, convertedDays: 0)),
+      expect(vacationReadout(vacationStatus(takenDays: 8)),
           '14 of 22 left');
     });
-    test('converted days count towards the days available', () {
-      expect(vacationReadout(vacationStatus(usedDays: 8, convertedDays: 3)),
-          '17 of 25 left');
-    });
     test('nothing left', () {
-      expect(vacationReadout(vacationStatus(usedDays: 22, convertedDays: 0)),
+      expect(vacationReadout(vacationStatus(takenDays: 22)),
           '0 of 22 left');
     });
   });
@@ -75,7 +71,7 @@ void main() {
 
   test('nightReadout picks the right text for each body', () {
     final values = NightTrackValues(
-      vacation: vacationStatus(usedDays: 8, convertedDays: 0),
+      vacation: vacationStatus(takenDays: 8),
       remote: const RemoteStatus(available: true),
       bonus: bonusStatus(const Duration(hours: 11)),
     );
@@ -83,17 +79,5 @@ void main() {
     expect(nightReadout(NightBody.remote, values), '1 left this week');
     expect(nightReadout(NightBody.bonus, values), '11h = 1 day ready + 3h');
     expect(values.progressOf(NightBody.remote), 0);
-  });
-
-  test('the convert summary shows the bank and the days before and after', () {
-    final values = NightTrackValues(
-      vacation: vacationStatus(usedDays: 8, convertedDays: 1),
-      remote: const RemoteStatus(available: true),
-      bonus: bonusStatus(const Duration(hours: 8, minutes: 10)),
-    );
-    expect(
-      convertSummary(values),
-      'Bonus bank: 8h 10m → 10m\nVacation days available: 23 → 24',
-    );
   });
 }

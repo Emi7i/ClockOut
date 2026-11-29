@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../domain/repositories/log_repository.dart';
 import '../domain/use_cases/get_logs_use_case.dart';
+import '../domain/use_cases/get_starting_balance_use_case.dart';
 import '../features/calendar/bloc/calendar_bloc.dart';
 import '../features/calendar/screens/calendar_screen.dart';
 import '../features/clock/bloc/clock_bloc.dart';
+import '../features/clock/bloc/night_stats_cubit.dart';
 import '../features/clock/screens/alarm_ringing_screen.dart';
 import '../features/clock/screens/home_screen.dart';
 import '../features/logs/bloc/logs_bloc.dart';
@@ -69,15 +71,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   void _openCalendar() {
-    Navigator.of(context).push(MaterialPageRoute(
+    final nightStats = context.read<NightStatsCubit>();
+    Navigator.of(context)
+        .push(MaterialPageRoute(
       builder: (_) => BlocProvider(
         create: (_) => CalendarBloc(
           getLogs: context.read<GetLogsUseCase>(),
+          getStartingBalance: context.read<GetStartingBalanceUseCase>(),
           repository: context.read<LogRepository>(),
         )..add(const CalendarStarted()),
         child: const CalendarScreen(),
       ),
-    ));
+    ))
+        // Logs may have been added, edited or deleted in the calendar (a
+        // remote day moves the Remote comet, a bonus changes the moon): the
+        // home scene underneath is still alive, so calculate its stats again.
+        .then((_) => nightStats.refresh());
   }
 
   void _openSettings() => setState(() => _showSettings = true);

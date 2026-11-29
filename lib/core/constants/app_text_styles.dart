@@ -53,16 +53,6 @@ abstract final class AppTextStyles {
     color: Color(0xFFFFFFFF),
   );
 
-  /// The Convert button's label (same face as Start Shift).
-  static const TextStyle convertButton = TextStyle(
-    decoration: TextDecoration.none,
-    fontFamily: _titleFont,
-    fontSize: 22,
-    height: 1.2,
-    letterSpacing: 0.3,
-    color: Color(0xFFFFFFFF),
-  );
-
   // ── Calendar (redesign) ───────────────────────────────────
   /// Month and year. Iceland only ships a regular weight.
   static const TextStyle calendarTitle = TextStyle(
@@ -152,20 +142,6 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
-  // ── Remaining countdown ───────────────────────────────────
-  static const TextStyle remainingLarge = TextStyle(
-    fontFamily: _font,
-    fontSize: 30,
-    fontWeight: FontWeight.w600,
-    color: AppColors.accent,
-  );
-
-  static const TextStyle remainingSmall = TextStyle(
-    fontFamily: _font,
-    fontSize: 22,
-    color: AppColors.accent,
-  );
-
   // ── Body ──────────────────────────────────────────────────
   static const TextStyle bodyLarge = TextStyle(
     fontFamily: _font,
@@ -190,12 +166,6 @@ abstract final class AppTextStyles {
     fontFamily: _font,
     fontSize: 24,
     color: AppColors.textSecondary,
-  );
-
-  static const TextStyle alarmSubtext = TextStyle(
-    fontFamily: _font,
-    fontSize: 18,
-    color: AppColors.textMuted,
   );
 
   // ── Log list ──────────────────────────────────────────────
@@ -238,22 +208,10 @@ abstract final class AppTextStyles {
   );
 
   // ── Buttons ───────────────────────────────────────────────
-  static const TextStyle outlineButton = TextStyle(
-    fontFamily: _font,
-    fontSize: 22,
-    color: AppColors.textSecondary,
-  );
-
   static const TextStyle destructiveButton = TextStyle(
     fontFamily: _font,
     fontSize: 22,
     color: AppColors.negative,
   );
 
-  static const TextStyle chipButton = TextStyle(
-    fontFamily: _font,
-    fontSize: 18,
-    fontWeight: FontWeight.w600,
-    color: AppColors.background,
-  );
 }

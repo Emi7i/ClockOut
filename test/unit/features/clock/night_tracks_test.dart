@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:clock_app/features/clock/fake_track_stats.dart';
+import 'package:clock_app/domain/tracks/remote_track.dart';
+import 'package:clock_app/domain/tracks/vacation_track.dart';
+import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
 import 'package:clock_app/features/clock/widgets/scene/night_track_values.dart';
 import 'package:clock_app/features/clock/widgets/scene/orbit_paths.dart';
 
@@ -76,66 +78,58 @@ void main() {
     });
   });
 
-  group('fake stats', () {
-    final now = DateTime(2026, 11, 24); // a Tuesday
+  group('the Night bodies follow the calculated stats', () {
+    NightTrackValues values({
+      Duration bank = Duration.zero,
+      int taken = 0,
+      bool remoteAvailable = true,
+    }) =>
+        NightTrackValues.fromStats(NightStatsState(
+          bank: bank,
+          vacation: vacationStatus(takenDays: taken),
+          remote: RemoteStatus(available: remoteAvailable),
+        ));
 
-    test('always give valid positions, whatever values are in the file', () {
-      final v = fakeNightTrackValues(now);
+    test('always give valid positions', () {
+      final v = values(
+          bank: const Duration(hours: 11), taken: 8, remoteAvailable: false);
       for (final body in NightBody.values) {
         expect(v.progressOf(body), inInclusiveRange(0, 1));
       }
     });
 
-    test('changing the remote fake value moves its body', () {
-      final saved = List<DateTime>.of(FakeTrackStats.remoteDays);
-      addTearDown(() {
-        FakeTrackStats.remoteDays
-          ..clear()
-          ..addAll(saved);
-      });
+    test('the moon follows the bank', () {
+      expect(values().progressOf(NightBody.bonus), 0);
+      expect(values(bank: const Duration(hours: 2)).progressOf(NightBody.bonus),
+          0.25);
+      expect(values(bank: const Duration(hours: 8)).progressOf(NightBody.bonus),
+          1);
+      // An overdrawn bank (ended early too often) sits at the start.
+      expect(
+          values(bank: const Duration(hours: -3)).progressOf(NightBody.bonus),
+          0);
+    });
 
-      FakeTrackStats.remoteDays.clear();
-      final before = fakeNightTrackValues(now);
-      expect(before.progressOf(NightBody.remote), 0); // still available: start
+    test('the vacation comet follows the days taken', () {
+      expect(values(taken: 0).progressOf(NightBody.vacation), 0);
+      expect(values(taken: 11).progressOf(NightBody.vacation), 0.5);
+      expect(values(taken: 22).progressOf(NightBody.vacation), 1);
+    });
 
-      FakeTrackStats.remoteDays.add(DateTime(2026, 11, 23));
-      final after = fakeNightTrackValues(now);
-      expect(after.progressOf(NightBody.remote), 1); // used: end of the orbit
-      // The other two are untouched.
+    test('the remote comet is at the start while the day is free, at the end once used',
+        () {
+      expect(values().progressOf(NightBody.remote), 0);
+      expect(values(remoteAvailable: false).progressOf(NightBody.remote), 1);
+    });
+
+    test('changing one stat leaves the other bodies where they were', () {
+      final before = values(taken: 5);
+      final after = values(taken: 5, remoteAvailable: false);
+      expect(after.progressOf(NightBody.remote), 1);
       expect(after.progressOf(NightBody.vacation),
           before.progressOf(NightBody.vacation));
       expect(after.progressOf(NightBody.bonus),
           before.progressOf(NightBody.bonus));
-
-      // Next week it is available again, back at the start.
-      expect(
-          fakeNightTrackValues(DateTime(2026, 11, 29))
-              .progressOf(NightBody.remote),
-          0);
-    });
-    test('converting takes 8 h from the bank and adds a vacation day', () {
-      final bank = FakeTrackStats.bonusBalance;
-      final converted = FakeTrackStats.vacationConvertedDays;
-      addTearDown(() {
-        FakeTrackStats.bonusBalance = bank;
-        FakeTrackStats.vacationConvertedDays = converted;
-      });
-
-      FakeTrackStats.bonusBalance = const Duration(hours: 11);
-      FakeTrackStats.vacationConvertedDays = 0;
-      var notified = 0;
-      void listener() => notified++;
-      FakeTrackStats.changes.addListener(listener);
-      addTearDown(() => FakeTrackStats.changes.removeListener(listener));
-
-      expect(FakeTrackStats.convertBonusDayNow(), isTrue);
-      expect(FakeTrackStats.bonusBalance, const Duration(hours: 3));
-      expect(FakeTrackStats.vacationConvertedDays, 1);
-      expect(notified, 1);
-      // 3 h is not enough for another one.
-      expect(FakeTrackStats.convertBonusDayNow(), isFalse);
-      expect(FakeTrackStats.bonusBalance, const Duration(hours: 3));
-      expect(notified, 1);
     });
   });
 }

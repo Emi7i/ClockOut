@@ -3,6 +3,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:clock_app/domain/entities/active_session.dart';
+import 'package:clock_app/domain/entities/clock_out_result.dart';
 import 'package:clock_app/domain/entities/user_settings.dart';
 import 'package:clock_app/domain/repositories/active_session_repository.dart';
 import 'package:clock_app/domain/repositories/user_settings_repository.dart';
@@ -35,6 +36,9 @@ void main() {
     mockClockIn = MockClockInUseCase();
     mockClockOut = MockClockOutUseCase();
     mockNotificationService = MockNotificationService();
+
+    // No log yet today, so Start Shift goes straight through.
+    when(() => mockRepository.logOnDay(any())).thenAnswer((_) async => null);
 
     // Default mock behaviors
     when(() => mockNotificationService.scheduleShiftEndNotification(
@@ -127,7 +131,8 @@ void main() {
     blocTest<ClockBloc, ClockState>(
       'cancels notification when ClockOutRequested succeeds',
       build: () {
-        when(() => mockClockOut()).thenAnswer((_) async => tActiveSession);
+        when(() => mockClockOut()).thenAnswer((_) async =>
+            ClockOutResult(session: tActiveSession, saved: true));
         return ClockBloc(
           clockIn: mockClockIn,
           clockOut: mockClockOut,

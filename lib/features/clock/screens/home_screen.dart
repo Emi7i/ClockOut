@@ -8,10 +8,11 @@ import '../../../common_widgets/common_widgets.dart';
 import '../../../core/constants/constants.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../settings/bloc/settings_bloc.dart';
+import '../../../domain/entities/log_entry.dart';
 import '../bloc/clock_bloc.dart';
-import '../fake_track_stats.dart';
+import '../bloc/night_stats_cubit.dart';
+import '../widgets/log_summary.dart';
 import '../widgets/scene/night_readout.dart';
-import '../widgets/scene/night_readout_text.dart';
 import '../widgets/scene/night_track_values.dart';
 import '../widgets/scene/scene_backdrop.dart';
 import '../widgets/scene/scene_swipe.dart';
@@ -46,7 +47,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   /// 0 = Day (timeline at t=0), 1 = Night. Linear: the Figma easing lives in
   /// the per-layer tracks, not here.
   late final AnimationController _progress = AnimationController(
@@ -89,16 +91,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     // Coming back with a shift already running (app restart, tab switch):
     // no intro, go straight to the "shift running" state.
     if (context.read<ClockBloc>().state is ClockActive) _intro.value = 1;
-    FakeTrackStats.changes.addListener(_onStatsChanged);
+    // The moon shows the real bank: read it when the screen opens, and again
+    // whenever the scene starts moving to Night (a log may have changed since,
+    // e.g. edited in the calendar).
+    context.read<NightStatsCubit>().refresh();
+    _progress.addStatusListener(_onSceneStatus);
+    // The year and the week roll over while the app sleeps: calculate again
+    // when it comes back.
+    WidgetsBinding.instance.addObserver(this);
   }
 
-  void _onStatsChanged() {
-    if (mounted) setState(() {});
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      context.read<NightStatsCubit>().refresh();
+    }
+  }
+
+  void _onSceneStatus(AnimationStatus status) {
+    if (status == AnimationStatus.forward && mounted) {
+      context.read<NightStatsCubit>().refresh();
+    }
   }
 
   @override
   void dispose() {
-    FakeTrackStats.changes.removeListener(_onStatsChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    _progress.removeStatusListener(_onSceneStatus);
     _selected.dispose();
     _fast.dispose();
     _ring.dispose();
@@ -131,13 +150,40 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return f == null ? null : UfoOrbit.poseAt(f);
   }
 
-  /// Convert 8 h of bonus into one vacation day, after asking.
-  Future<void> _confirmConvert(NightTrackValues values) async {
-    final ok = await showDialog<bool>(
+  /// True from the tap on Start Shift until the bloc answers, so a double tap
+  /// cannot start twice.
+  bool _starting = false;
+
+  /// Start Shift was tapped. The bloc decides: it starts the shift (and the
+  /// intro plays as soon as it reports [ClockActive]), or, when today already
+  /// has an entry, it asks first (see [_askToReplace]).
+  void _startShift() {
+    if (_starting ||
+        _intro.value != 0 ||
+        _intro.isAnimating ||
+        _loopFromAngle != null) {
+      return;
+    }
+    _starting = true;
+    context.read<ClockBloc>().add(const ClockInRequested());
+  }
+
+  /// Today already has an entry: one entry per day, so ask before starting a
+  /// shift that will replace it when it is saved.
+  Future<void> _askToReplace(LogEntry existing) async {
+    final settings = context.read<SettingsBloc>().state;
+    final is12Hour = settings is SettingsLoaded ? settings.is12HourFormat : true;
+    final bloc = context.read<ClockBloc>();
+
+    final replace = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Convert 8 h into 1 vacation day?'),
-        content: Text(convertSummary(values)),
+        title: const Text("Replace today's entry?"),
+        content: Text(
+          'Today already has an entry: '
+          '${logSummary(existing, is12Hour: is12Hour)}.\n\n'
+          'Starting a new shift will replace it when you clock out.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -145,20 +191,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Convert'),
+            child: const Text('Replace'),
           ),
         ],
       ),
     );
-    if (ok == true) FakeTrackStats.convertBonusDayNow();
+
+    if (replace == true) {
+      _starting = true;
+      bloc.add(const ClockInRequested(confirmedReplace: true));
+    } else {
+      bloc.add(const ClockInConflictDismissed());
+    }
   }
 
-  void _startShift() {
-    if (_intro.value != 0 || _intro.isAnimating || _loopFromAngle != null) {
-      return;
-    }
-    _intro.forward();
-    context.read<ClockBloc>().add(const ClockInRequested());
+  void _showTooShortToast() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Session too short – not saved')),
+      );
   }
 
   /// Clock-out: the UFO loops around the Earth out of sight, re-enters from
@@ -190,10 +242,22 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final settings = context.watch<SettingsBloc>().state;
     final is12Hour =
         settings is SettingsLoaded ? settings.is12HourFormat : true;
-    final stats = fakeNightTrackValues(DateTime.now());
+    final night = context.watch<NightStatsCubit>().state;
+    final stats = NightTrackValues.fromStats(night);
 
     return BlocListener<ClockBloc, ClockState>(
       listener: (context, state) {
+        _starting = false;
+        if (state is ClockIdle) {
+          final existing = state.conflictingLog;
+          if (existing != null) {
+            _askToReplace(existing);
+            return;
+          }
+          if (state.sessionTooShort) _showTooShortToast();
+        }
+        // A shift ended: it wrote (or replaced) a log, so the bank has changed.
+        if (state is ClockIdle) context.read<NightStatsCubit>().refresh();
         // Shift ended: play the clock-out sequence.
         if (state is ClockIdle && _intro.value != 0) _playClockOut();
         // Shift started from somewhere else than the card.
@@ -229,7 +293,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   scene: _progress,
                   values: stats,
                   selected: _selected,
-                  onConvert: () => _confirmConvert(stats),
                 ),
               ),
               SafeArea(

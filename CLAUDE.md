@@ -47,12 +47,14 @@ tests after moving imports around.
 The app is being **redesigned from Figma** ("Orbit App – Earth Day Night",
 file `XPIeLgaUoCSYFzCVQ5coOY`). The calendar screen (node `55:4335`) is the
 first redesigned screen: Roboto, near-black surfaces, accent color taken from
-the user's setting where Figma uses blue. Clock, Logs and Settings screens
-still use the old layout until they are redone (they now share the new fonts).
+the user's setting where Figma uses blue. The Clock tab is the animated
+Day/Night **home scene** (below). Logs and Settings still use the old layout
+until they are redone (they now share the new fonts).
 
-SVG assets are exported from Figma as SVG (rendered with `flutter_svg`). If a
-PNG is ever needed, export it at **512x512** — Figma's native size is too
-small and looks pixelated.
+Cats and icons are SVG (rendered with `flutter_svg`). The home scene's art is
+transparent PNGs in `assets/home/`, one per independently animating layer
+(stars are ONE image). Orbit lines are vector paths drawn in code. Don't cling
+to Figma: tune values in code, in the one place noted below.
 
 ## Business rules
 
@@ -64,18 +66,44 @@ small and looks pixelated.
 - `LogEntry.status`: `onTime` (bonus 0), `early` (positive bonus), `late`
   (negative bonus, i.e. left early).
 - **There is only ever one log per day.** The calendar indexes logs by day and
-  would only show one if two shared a date.
+  would only show one if two shared a date. Starting a shift on a day that
+  already has an entry asks to override; the old entry is replaced only when
+  the new shift is **saved** (clock-out), inside one transaction.
+- **Grace period:** a clock-out less than `AppConstants.clockOutGracePeriod`
+  (10 min) after clock-in writes **no log** and the UI toasts "Session too
+  short – not saved". `ClockOutUseCase` returns a `ClockOutResult`
+  (`saved`).
 - **Log types** (`LogType`, `LogEntry.type`): `normal` (clocked in/out in the
   app), `remote` (`onlineWork`) and `vacation` (`vacation`, DB column added in
   schema v3). Remote and vacation days are **added manually** (never clocked
-  through the app), have no clock times and a zero bonus. Remote counts as an
-  8h day.
-- **Time bank:** the balance is the sum of every log's `bonusTime`
-  (`LogEntry.bankBalance`, `CalendarState.bankBalance`). Bonus adds, leaving
+  through the app) and have a zero bonus. A **remote day is a regular shift of
+  exactly 8h** (starts at `AppConstants.remoteDayStart`, 09:00) that skips the
+  overtime and early-leave rules, so it counts as 8h worked; a vacation day
+  has no clock times. A day can't be both remote and vacation.
+- **Time bank:** the balance is the **starting balance** (one number, table
+  `TimeBank`, default 0) plus the sum of every log's `bonusTime`
+  (`bankBalance` in `domain/stats/ledger_stats.dart`,
+  `CalendarState.bankBalance`). Bonus adds, leaving
   early subtracts. A vacation with **"Use time from bank"** is stored with a
   bonus of −8h (`LogEntry.usedBank`, no extra DB column), shows "Used time from
   bank" under "Vacation" in the agenda, and takes a full day from the bank. The
   balance may go negative and can always be taken from.
+- **Adjusting the bank:** `AdjustBankUseCase(wantedBalance)` sets the starting
+  balance to `wanted − Σ bonuses`, i.e. adds or subtracts exactly the
+  difference; the logs are never touched, and later logs add on top. There is
+  no UI for it yet (planned as a Settings row). "Delete all logs" empties the
+  logs but keeps the starting balance. Schema **v4** only added the `TimeBank`
+  table: older databases open with every row intact and a starting balance of
+  0, so the bank total never moves (`onOpen` re-creates the table if a v4
+  database lacks it). Day rules live in `domain/logs/day_rules.dart`.
+- **Counters are calculated, never stored** (`domain/stats/ledger_stats.dart`,
+  `now` always passed in): vacation = a fixed `annualVacationDays` (22) a
+  calendar year minus the vacation logs dated that year (a bank-paid vacation
+  is paid from the bank and does **not** use one of the 22); remote = one a
+  week (Sunday–Saturday), used up by a remote log dated in the week. The year
+  and the week are windows: January 1 gives 22 days again, Sunday gives the
+  remote day again, nothing carries over. `totalBonusEarned` (sum of the
+  positive bonuses) is for a future Progress tab.
 - Manual logs are made in the calendar's **add/edit popup** (`LogEditorPopup`)
   and built with `LogEntry.manual`. Normal entries need both times (leave after
   enter) and get a computed bonus. A day that already has a log can't get
@@ -113,11 +141,48 @@ small and looks pixelated.
 
 ### Clock lifecycle (`ClockBloc`)
 - **Clock in** starts a session and schedules alerts for shift end (T + 8h).
+  If the day already has a log, `ClockIdle.conflictingLog` is set and the
+  screen asks first (`ClockInRequested(confirmedReplace: true)` after yes).
 - **During the shift** a timer counts down. The user can edit `clockedInAt`;
   the end time is recalculated and all pending alerts are rescheduled.
 - **At shift end** the UI switches to a large "Clock out" state with a
   countdown to the next alert, and alerts repeat every `alarmDelayMinutes`
   (e.g. 30) indefinitely until the user clocks out.
+
+### Home scene (`features/clock/screens/home_screen.dart`, `widgets/scene/`)
+One `progress` value (0 = Day, 1 = Night) drives every layer from the keyframe
+tracks in `scene_timeline.dart`. It plays at a fixed speed
+(`AppConstants.sceneDuration`) after a swipe (`SceneSwipe`); dragging never
+scrubs it. `HomeScreen` owns one `AnimationController` per concern: scene,
+Start Shift intro (once, `shiftIntroDuration`), clock-out lap
+(`clockOutLoopDuration`) and the always-running decorative ring.
+- **UFO:** after Start Shift it flies in and then rides a ring above Earth. Its
+  position is **computed from the persisted clock-in time** over 8h
+  (`shiftOrbitFraction`, `ufo_pose.dart`), never from an in-memory 8h
+  animation, so it survives app restarts. It stays at the end until the user
+  clocks out, then the clock-out sequence plays.
+- **Debug (debug builds, shift active only):** a ×1/×`debugTimeScale` toggle
+  and a "Clock out (debug)" button. Keep the button until a real End Shift
+  button exists.
+- **Night:** three bodies on vector orbits (`orbit_paths.dart`): Vacation
+  (comet), Remote (comet) and Bonus (moon). Solid line behind a body, dashed
+  ahead. Tap a body (≥48 px target) to select it: selection ring and readout
+  (there is no Convert: vacation days are fixed). Track math is pure Dart in
+  `domain/tracks/`: vacation progress = share used; remote 0 = available /
+  1 = used (week Sunday–Saturday); bonus = (bank mod 8h) / 8h, an exact
+  multiple stays full, ≤0 is empty.
+- **Data:** every Night number is real. `NightStatsCubit` (injectable `now`)
+  calculates the bank, vacation left and remote left from the logs and the
+  starting balance. It refreshes on open, when the scene moves to Night, after
+  every clock-out, when the app resumes (`WidgetsBindingObserver` in
+  `HomeScreen`) and by itself at the next midnight (a timer), so the year and
+  week roll over. `NightTrackValues.fromStats` turns its state into the bodies.
+- **Tune in one place:** timing/look constants are in `AppConstants`
+  (`sceneDuration`, `shiftIntroDuration`, `ringTurnsPerSecond`,
+  `ringOpacity`, `clockOutLoopDuration`, `debugTimeScale`,
+  `sceneSwipeMinDistance`); orbit shapes in `OrbitCurves`.
+- Tests: the repeating ring ticker means `pumpAndSettle` never settles on
+  `HomeScreen`; pump by duration instead.
 
 ### Alerts
 Alarm sound and notifications are decoupled:
@@ -134,7 +199,9 @@ Alarm sound and notifications are decoupled:
 
 ### Entities
 - `ActiveSession`: `clockedInAt`, `nextAlarmIn`, `alarmEnabled`.
-- `LogEntry`: date, bonus time, clock in/out, `userEdited`, `onlineWork`.
+- `LogEntry`: date, bonus time, clock in/out, `userEdited`, `onlineWork`,
+  `vacation`.
+- `ClockOutResult`: the ended session and whether it was `saved` (false inside the grace period).
 - `UserSettings`: accent color, clock format (12/24h), `alarmDelayMinutes`.
 
 ## TODO / known gaps
@@ -144,11 +211,15 @@ Alarm sound and notifications are decoupled:
 - **Calendar:** the header's collapse chevron and "more options" button do
   nothing yet. Tapping a grayed-out day from an adjacent month selects it but
   can't scroll the agenda to it (it isn't in the shown month).
-- **Redesign:** bring Clock, Logs and Settings screens to the new Figma style.
+- **Redesign:** bring Logs and Settings screens to the new Figma style; add the
+  new nav bar (`AppNavBar` is still used by Logs and Settings).
+- **Home scene:** the home scene has no alarm-toggle UI yet (`AlarmToggle` in `common_widgets` is unused). Replace
+  the debug controls with a real End Shift button.
+- **Adjust the bank:** `AdjustBankUseCase` exists but no screen uses it yet
+  (planned: a Settings row that asks for the balance you want).
 - **Vacation cat is a placeholder** (`assets/cats/vacation_cat*.svg`) — replace
   with the real light and dark art.
-- **Time bank balance** is computed but not shown anywhere in the UI yet.
-- **Hours totals:** `LogsBloc` sums hours from clock times, so remote and
-  vacation days currently count as 0h (remote is meant to count as 8h).
-  Undecided: whether remote/vacation should count toward the weekly/monthly
-  totals.
+- **Time bank balance** is shown on the Night moon and in the calendar.
+- **Hours totals:** `LogsBloc` sums hours from clock times, so a remote day
+  counts as its 8h but a vacation day counts as 0h. Undecided: whether
+  vacation should count toward the weekly/monthly totals.

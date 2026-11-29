@@ -5,8 +5,7 @@ import '../../core/constants/app_constants.dart';
 /// The comet travels as days are used up: the solid line behind it is what
 /// has been taken, the dashed line ahead is what is still there.
 class VacationStatus {
-  /// Days the user can take this year: the yearly allowance plus every day
-  /// converted from bonus hours so far.
+  /// Days the user can take this year (the fixed yearly allowance).
   final int daysAvailable;
 
   /// Days not yet taken.
@@ -21,15 +20,12 @@ class VacationStatus {
       : (1 - daysLeft / daysAvailable).clamp(0.0, 1.0);
 }
 
-/// Vacation: [annualDays] a year, and bonus hours can be converted into extra
-/// days, so days available = [annualDays] + [convertedDays].
-/// Progress = the share used = 1 - days left / days available.
+/// Vacation: [annualDays] a year, fixed. [takenDays] are the days already
+/// taken this year. Progress = the share used = 1 - days left / days available.
 VacationStatus vacationStatus({
-  required int usedDays,
-  required int convertedDays,
+  required int takenDays,
   int annualDays = AppConstants.annualVacationDays,
 }) {
-  final available = annualDays + convertedDays;
-  final left = (available - usedDays).clamp(0, available);
-  return VacationStatus(daysAvailable: available, daysLeft: left);
+  final left = (annualDays - takenDays).clamp(0, annualDays);
+  return VacationStatus(daysAvailable: annualDays, daysLeft: left);
 }

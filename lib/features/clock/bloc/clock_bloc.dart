@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../domain/entities/log_entry.dart';
 import '../../../domain/use_cases/clock_in_use_case.dart';
 import '../../../domain/use_cases/clock_out_use_case.dart';
 import '../../../domain/repositories/active_session_repository.dart';
@@ -46,6 +47,7 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
         super(const ClockLoading()) {
     on<ClockStarted>(_onStarted);
     on<ClockInRequested>(_onClockIn);
+    on<ClockInConflictDismissed>(_onClockInConflictDismissed);
     on<ClockInTimeEdited>(_onClockInTimeEdited);
     on<ClockOutRequested>(_onClockOut);
     on<AlarmToggled>(_onAlarmToggled);
@@ -98,8 +100,23 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     Emitter<ClockState> emit,
   ) async {
     try {
+      if (state is ClockActive) return; // already running
       final bool initialAlarmEnabled =
           state is ClockIdle ? (state as ClockIdle).alarmEnabled : false;
+
+      // One entry per day: if today already has one, ask before starting.
+      if (!event.confirmedReplace) {
+        final existing = await _repository.logOnDay(DateTime.now());
+        if (existing != null) {
+          emit(ClockIdle(
+            currentTime: DateTime.now(),
+            alarmEnabled: initialAlarmEnabled,
+            conflictingLog: existing,
+          ));
+          return;
+        }
+      }
+
       final session = await _clockIn(alarmEnabled: initialAlarmEnabled);
       _startTicker();
 
@@ -108,6 +125,18 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
       emit(_buildActiveState(session.clockedInAt, initialAlarmEnabled));
     } catch (e) {
       emit(ClockError(e.toString()));
+    }
+  }
+
+  void _onClockInConflictDismissed(
+    ClockInConflictDismissed event,
+    Emitter<ClockState> emit,
+  ) {
+    if (state case ClockIdle idle) {
+      emit(ClockIdle(
+        currentTime: idle.currentTime,
+        alarmEnabled: idle.alarmEnabled,
+      ));
     }
   }
 
@@ -139,9 +168,12 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
 
       _nextAlarmAt = null;
       _isRinging = false;
-      await _clockOut();
+      final result = await _clockOut();
 
-      emit(ClockIdle(currentTime: DateTime.now()));
+      emit(ClockIdle(
+        currentTime: DateTime.now(),
+        sessionTooShort: !result.saved,
+      ));
     } catch (e) {
       emit(ClockError(e.toString()));
     }

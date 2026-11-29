@@ -11,7 +11,6 @@ abstract final class AppDimensions {
   static const double radiusSm = 8.0;
   static const double radiusMd = 14.0;
   static const double radiusLg = 18.0;
-  static const double radiusXl = 36.0; // phone card outer corners
 
   // ── Oval action button ────────────────────────────────────
   static const double ovalWidth = 240.0;

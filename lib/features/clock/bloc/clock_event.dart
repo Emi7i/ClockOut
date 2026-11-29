@@ -13,9 +13,20 @@ final class ClockStarted extends ClockEvent {
   const ClockStarted();
 }
 
-/// User tapped the Clock In oval button.
+/// User tapped Start Shift.
+///
+/// If today already has a log entry the bloc does not start the shift: it
+/// goes back to [ClockIdle] with the entry in `conflictingLog`, so the UI can
+/// ask. [confirmedReplace] says the user agreed to replace it (the entry is
+/// replaced when the new shift is saved).
 final class ClockInRequested extends ClockEvent {
-  const ClockInRequested();
+  final bool confirmedReplace;
+  const ClockInRequested({this.confirmedReplace = false});
+}
+
+/// The user said no to replacing today's entry: forget the question.
+final class ClockInConflictDismissed extends ClockEvent {
+  const ClockInConflictDismissed();
 }
 
 /// User tapped the Clock Out oval button.

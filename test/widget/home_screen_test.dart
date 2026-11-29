@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:clock_app/domain/entities/log_entry.dart';
 import 'package:clock_app/features/clock/bloc/clock_bloc.dart';
+import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
 import 'package:clock_app/features/clock/screens/home_screen.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
 import 'package:flutter/services.dart';
@@ -17,11 +19,15 @@ class _MockClockBloc extends MockBloc<ClockEvent, ClockState>
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
 
+class _MockNightStats extends MockCubit<NightStatsState>
+    implements NightStatsCubit {}
+
 void main() {
   setUpAll(() => registerFallbackValue(const ClockOutRequested()));
 
   late _MockClockBloc clockBloc;
   late _MockSettingsBloc settingsBloc;
+  late _MockNightStats nightStats;
   late StreamController<ClockState> states;
   late ClockState current;
 
@@ -42,6 +48,9 @@ void main() {
   setUp(() {
     clockBloc = _MockClockBloc();
     settingsBloc = _MockSettingsBloc();
+    nightStats = _MockNightStats();
+    when(() => nightStats.state).thenReturn(NightStatsState());
+    when(() => nightStats.refresh()).thenAnswer((_) async {});
     states = StreamController<ClockState>.broadcast();
     addTearDown(states.close);
     current = idle();
@@ -80,6 +89,7 @@ void main() {
         providers: [
           BlocProvider<ClockBloc>.value(value: clockBloc),
           BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          BlocProvider<NightStatsCubit>.value(value: nightStats),
         ],
         child: HomeScreen(onSettingsTap: () {}, onCalendarTap: () {}),
       ),
@@ -159,5 +169,161 @@ void main() {
     // No card on screen to tap during the lap.
     expect(startShift, findsNothing);
     verifyNever(() => clockBloc.add(any(that: isA<ClockInRequested>())));
+  });
+
+  group('one entry per day', () {
+    final existing = LogEntry(
+      id: 1,
+      date: DateTime(2026, 11, 24),
+      bonusTime: Duration.zero,
+      userEdited: true,
+      onlineWork: true,
+    );
+
+    ClockIdle conflict() => ClockIdle(
+          currentTime: DateTime(2026, 11, 24, 9),
+          conflictingLog: existing,
+        );
+
+    testWidgets('a day that already has an entry asks before starting',
+        (t) async {
+      await pumpHome(t);
+      await t.tap(startShift);
+      await t.pump();
+      // The bloc found today's entry and did not start the shift.
+      emit(conflict());
+      await t.pump(const Duration(milliseconds: 400));
+
+      expect(find.text("Replace today's entry?"), findsOneWidget);
+      expect(find.textContaining('Remote work'), findsOneWidget);
+      // The card is still there and no intro has started.
+      expect(startShift, findsOneWidget);
+    });
+
+    testWidgets('Cancel: the question is dropped and nothing starts',
+        (t) async {
+      await pumpHome(t);
+      await t.tap(startShift);
+      emit(conflict());
+      await t.pump(const Duration(milliseconds: 400));
+
+      await t.tap(find.text('Cancel'));
+      await t.pump(const Duration(milliseconds: 400));
+
+      verify(() => clockBloc.add(any(that: isA<ClockInConflictDismissed>())))
+          .called(1);
+      verifyNever(() => clockBloc.add(any(
+          that: isA<ClockInRequested>()
+              .having((e) => e.confirmedReplace, 'confirmedReplace', true))));
+      expect(startShift, findsOneWidget);
+    });
+
+    testWidgets('Replace: starts the shift, confirmed, and plays the intro',
+        (t) async {
+      await pumpHome(t);
+      await t.tap(startShift);
+      emit(conflict());
+      await t.pump(const Duration(milliseconds: 400));
+
+      await t.tap(find.text('Replace'));
+      await t.pump(const Duration(milliseconds: 400));
+      verify(() => clockBloc.add(any(
+          that: isA<ClockInRequested>()
+              .having((e) => e.confirmedReplace, 'confirmedReplace', true)))).called(1);
+
+      // The bloc then reports the running shift and the intro plays.
+      emit(active(DateTime.now()));
+      await play(t, const Duration(seconds: 1));
+      expect(startShift, findsNothing);
+    });
+
+    testWidgets('tapping the card does not start the intro by itself',
+        (t) async {
+      await pumpHome(t);
+      await t.tap(startShift);
+      await play(t, const Duration(seconds: 1));
+      // Until the bloc reports a running shift, nothing moves.
+      expect(startShift, findsOneWidget);
+    });
+
+    testWidgets('a double tap sends only one request', (t) async {
+      await pumpHome(t);
+      await t.tap(startShift);
+      await t.tap(startShift, warnIfMissed: false);
+      verify(() => clockBloc.add(any(that: isA<ClockInRequested>())))
+          .called(1);
+    });
+  });
+
+  group('grace period toast', () {
+    testWidgets('a shift that was too short says it was not saved',
+        (t) async {
+      current = active(DateTime.now());
+      await pumpHome(t);
+
+      current = ClockIdle(
+        currentTime: DateTime(2026, 11, 24, 9, 5),
+        sessionTooShort: true,
+      );
+      states.add(current);
+      await t.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Session too short – not saved'), findsOneWidget);
+    });
+
+    testWidgets('a saved shift shows no toast', (t) async {
+      current = active(DateTime.now().subtract(const Duration(hours: 8)));
+      await pumpHome(t);
+
+      emit(idle());
+      await t.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Session too short – not saved'), findsNothing);
+    });
+  });
+
+  group('the real bank is refreshed', () {
+    testWidgets('when the screen opens', (t) async {
+      await pumpHome(t);
+      verify(() => nightStats.refresh()).called(greaterThanOrEqualTo(1));
+    });
+
+    testWidgets('when a shift ends (it wrote a log)', (t) async {
+      current = active(DateTime.now().subtract(const Duration(hours: 8)));
+      await pumpHome(t);
+      clearInteractions(nightStats);
+
+      emit(idle());
+      await t.pump(const Duration(milliseconds: 100));
+
+      verify(() => nightStats.refresh()).called(1);
+    });
+
+    testWidgets('when the scene starts moving to Night', (t) async {
+      await pumpHome(t);
+      clearInteractions(nightStats);
+
+      final g = await t.startGesture(const Offset(300, 400));
+      await g.moveBy(const Offset(0, -30));
+      await g.moveBy(const Offset(0, -100));
+      await g.up();
+      await t.pump(const Duration(milliseconds: 100));
+
+      verify(() => nightStats.refresh()).called(1);
+    });
+
+    testWidgets('when the app comes back to the foreground (the date may have '
+        'changed while it slept)', (t) async {
+      await pumpHome(t);
+      clearInteractions(nightStats);
+
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await t.pump();
+      verifyNever(() => nightStats.refresh());
+
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pump();
+      verify(() => nightStats.refresh()).called(1);
+    });
   });
 }

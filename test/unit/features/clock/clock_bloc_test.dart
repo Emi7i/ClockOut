@@ -35,6 +35,9 @@ void main() {
     mockClockOut = MockClockOutUseCase();
     mockNotificationService = MockNotificationService();
 
+    // No log yet today, so Start Shift goes straight through.
+    when(() => mockRepository.logOnDay(any())).thenAnswer((_) async => null);
+
     // Default mock behaviors
     when(() => mockSettingsRepository.getSettings()).thenAnswer((_) async => const UserSettings(
           accentColorHex: 0xFF4CAF50,
