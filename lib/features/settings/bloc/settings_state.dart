@@ -27,6 +27,9 @@ final class SettingsLoaded extends SettingsState {
   /// Remote days a week.
   final int remoteDaysPerWeek;
 
+  /// The theme picked in Settings.
+  final AppThemeMode themeMode;
+
   const SettingsLoaded({
     required this.accentColor,
     required this.is12HourFormat,
@@ -34,6 +37,7 @@ final class SettingsLoaded extends SettingsState {
     this.recentColors = const [],
     this.annualVacationDays = AppConstants.annualVacationDays,
     this.remoteDaysPerWeek = AppConstants.remoteDaysPerWeek,
+    this.themeMode = AppThemeMode.dark,
   });
 
   SettingsLoaded copyWith({
@@ -43,6 +47,7 @@ final class SettingsLoaded extends SettingsState {
     List<Color>? recentColors,
     int? annualVacationDays,
     int? remoteDaysPerWeek,
+    AppThemeMode? themeMode,
   }) {
     return SettingsLoaded(
       accentColor: accentColor ?? this.accentColor,
@@ -51,6 +56,7 @@ final class SettingsLoaded extends SettingsState {
       recentColors: recentColors ?? this.recentColors,
       annualVacationDays: annualVacationDays ?? this.annualVacationDays,
       remoteDaysPerWeek: remoteDaysPerWeek ?? this.remoteDaysPerWeek,
+      themeMode: themeMode ?? this.themeMode,
     );
   }
 }

@@ -45,6 +45,8 @@ class DatabaseHelper {
   // part of UserSettingsDto: the whole-row settings write never touches it
   // (see DatabaseManager.setAlarmSoundEnabled).
   static const String colAlarmSoundEnabled = 'alarm_sound_enabled';
+  // The "Theme" the user picked: 'dark' (default) or 'light'.
+  static const String colThemeMode = 'theme_mode';
 
   // Column Names - ActiveSession
   static const String colSessionClockedInTime = 'clocked_in_time';
@@ -118,7 +120,8 @@ class DatabaseHelper {
         $colRecentColors TEXT,
         $colAnnualVacationDays INTEGER DEFAULT (${AppConstants.annualVacationDays}) NOT NULL,
         $colRemoteDaysPerWeek INTEGER DEFAULT (${AppConstants.remoteDaysPerWeek}) NOT NULL,
-        $colAlarmSoundEnabled INTEGER DEFAULT (0) NOT NULL
+        $colAlarmSoundEnabled INTEGER DEFAULT (0) NOT NULL,
+        $colThemeMode TEXT DEFAULT ('dark') NOT NULL
       )
     ''');
 
@@ -160,21 +163,22 @@ class DatabaseHelper {
       await _ensureTimeBank(db);
     }
     if (oldVersion < 5) {
-      // The yearly vacation allowance, the weekly remote days and the alarm
-      // sound became settings. Existing rows get the old fixed values (the
-      // alarm starts off, as the Alarm button always did), so nothing the user
-      // sees changes.
+      // The yearly vacation allowance, the weekly remote days, the alarm sound
+      // and the theme became settings. Existing rows get the old fixed values
+      // (the alarm starts off, as the Alarm button always did; the theme is
+      // dark, the only look there was), so nothing the user sees changes.
       await _addV5SettingsColumns(db);
     }
   }
 
-  /// The three UserSettings columns schema v5 added, with their defaults.
+  /// The four UserSettings columns schema v5 added, with their defaults.
   static final Map<String, String> _v5SettingsColumns = {
     colAnnualVacationDays:
         'INTEGER DEFAULT (${AppConstants.annualVacationDays}) NOT NULL',
     colRemoteDaysPerWeek:
         'INTEGER DEFAULT (${AppConstants.remoteDaysPerWeek}) NOT NULL',
     colAlarmSoundEnabled: 'INTEGER DEFAULT (0) NOT NULL',
+    colThemeMode: "TEXT DEFAULT ('dark') NOT NULL",
   };
 
   /// Adds every v5 settings column the table does not have yet. Safe to run on

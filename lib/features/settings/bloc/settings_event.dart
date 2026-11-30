@@ -37,3 +37,9 @@ final class RemoteDaysChanged extends SettingsEvent {
   final int days;
   const RemoteDaysChanged(this.days);
 }
+
+/// User picked a theme (Light / Dark) from the dropdown.
+final class ThemeModeChanged extends SettingsEvent {
+  final AppThemeMode mode;
+  const ThemeModeChanged(this.mode);
+}

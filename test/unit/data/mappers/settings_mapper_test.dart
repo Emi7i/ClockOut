@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:clock_app/data/dtos/user_settings_dto.dart';
 import 'package:clock_app/data/mappers/settings_mapper.dart';
+import 'package:clock_app/domain/entities/app_theme_mode.dart';
 import 'package:clock_app/domain/entities/user_settings.dart';
 
 void main() {
@@ -72,6 +73,30 @@ void main() {
       final bare = UserSettingsDto.fromMap(
           {'accent_color': '0xFFC8F000', 'time_delay': 30});
       expect(SettingsMapper.toEntity(bare).annualVacationDays, 22);
+    });
+
+    test('the theme round-trips, and is dark when missing or unknown', () {
+      const entity = UserSettings(
+        accentColorHex: 0xFFC8F000,
+        is12HourFormat: false,
+        alarmDelayMinutes: 30,
+        themeMode: AppThemeMode.light,
+      );
+      final dto = SettingsMapper.toDto(entity);
+      expect(dto.themeMode, 'light');
+      expect(dto.toMap()['theme_mode'], 'light');
+      expect(SettingsMapper.toEntity(dto).themeMode, AppThemeMode.light);
+
+      // A row without the value, or with one nobody wrote, is dark.
+      final bare = UserSettingsDto.fromMap(
+          {'accent_color': '0xFFC8F000', 'time_delay': 30});
+      expect(SettingsMapper.toEntity(bare).themeMode, AppThemeMode.dark);
+      final odd = UserSettingsDto.fromMap({
+        'accent_color': '0xFFC8F000',
+        'time_delay': 30,
+        'theme_mode': 'sepia',
+      });
+      expect(SettingsMapper.toEntity(odd).themeMode, AppThemeMode.dark);
     });
 
     test('toEntity defaults recentAccentColors to empty when column is null', () {

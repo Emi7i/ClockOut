@@ -13,6 +13,9 @@ class UserSettingsDto {
   final int annualVacationDays;
   final int remoteDaysPerWeek;
 
+  /// The saved name of the theme ("dark" / "light").
+  final String themeMode;
+
   const UserSettingsDto({
     this.id,
     this.accentColor,
@@ -21,6 +24,7 @@ class UserSettingsDto {
     this.recentColors,
     this.annualVacationDays = AppConstants.annualVacationDays,
     this.remoteDaysPerWeek = AppConstants.remoteDaysPerWeek,
+    this.themeMode = 'dark',
   });
 
   factory UserSettingsDto.fromMap(Map<String, dynamic> map) {
@@ -34,6 +38,7 @@ class UserSettingsDto {
           AppConstants.annualVacationDays,
       remoteDaysPerWeek: (map['remote_days_per_week'] as int?) ??
           AppConstants.remoteDaysPerWeek,
+      themeMode: (map['theme_mode'] as String?) ?? 'dark',
     );
   }
 
@@ -46,6 +51,7 @@ class UserSettingsDto {
       'recent_colors': recentColors,
       'annual_vacation_days': annualVacationDays,
       'remote_days_per_week': remoteDaysPerWeek,
+      'theme_mode': themeMode,
     };
   }
 }

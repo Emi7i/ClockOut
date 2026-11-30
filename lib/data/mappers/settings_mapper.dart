@@ -1,3 +1,4 @@
+import '../../domain/entities/app_theme_mode.dart';
 import '../../domain/entities/user_settings.dart';
 import '../dtos/user_settings_dto.dart';
 
@@ -15,6 +16,7 @@ class SettingsMapper {
           .toList(),
       annualVacationDays: dto.annualVacationDays,
       remoteDaysPerWeek: dto.remoteDaysPerWeek,
+      themeMode: AppThemeMode.fromName(dto.themeMode),
     );
   }
 
@@ -29,6 +31,7 @@ class SettingsMapper {
           .join(','),
       annualVacationDays: entity.annualVacationDays,
       remoteDaysPerWeek: entity.remoteDaysPerWeek,
+      themeMode: entity.themeMode.name,
     );
   }
 }

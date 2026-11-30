@@ -102,8 +102,9 @@ to Figma: tune values in code, in the one place noted below.
   table: older databases open with every row intact and a starting balance of
   0, so the bank total never moves (`onOpen` re-creates the table if a v4
   database lacks it). Schema **v5** added `UserSettings.annual_vacation_days`
-  (default 22), `remote_days_per_week` (default 1) and `alarm_sound_enabled`
-  (default 0); older databases get the defaults, every other setting
+  (default 22), `remote_days_per_week` (default 1), `alarm_sound_enabled`
+  (default 0) and `theme_mode` (default `'dark'`); older databases get the
+  defaults, every other setting
   untouched. (The latest release is v3, so v4 and v5 are unreleased and new
   settings columns go into the v5 step: `_v5SettingsColumns` in
   `database_helper.dart`. `onOpen` adds any of them a v5 database made earlier
@@ -347,7 +348,7 @@ widgets take a `scale`).
   fully clear, **not an image**. The name's text sits in an `OverflowBox`:
   Iceland's line is taller than the 21 px band, and a `Text` in a box shorter
   than its line clips itself):
-  `> ui` (accent colour, clock format), `> shift timer` (time delay, alarm
+  `> ui` (accent colour, clock format, theme), `> shift timer` (time delay, alarm
   sound), `> work rules` (adjust bonus balance, vacation days, remote days) and
   `> other` (fix delayed alerts, then the red **Delete all Logs** button, which
   is a card-sized item of the list, not pinned any more). A new setting goes
@@ -369,6 +370,20 @@ widgets take a `scale`).
   most); values at the right in the accent (Iceland 20; not in the mock). 11
   between cards, 18 between sections. The headings start at x = 16 (the mock's 25
   / 18 / 16 / 16 was uneven) and share the cards' right edge. Add a setting by adding a `SettingsRow`.
+- **Theme** (third card of `> ui`; not in the Figma mock): a **dropdown**,
+  `SettingsDropdownRow<T>` (`settings_dropdown_row.dart`, a `SettingsRow` whose
+  right side is the current choice and an arrow, opening a `PopupMenuButton`
+  under it: tapping the card or the choice both open it; the menu is a
+  `calendarBackground` card with an accent hairline, the current choice in the
+  accent). Options **Light**, **Dark**. It is a normal setting of the settings
+  row: `AppThemeMode` (`domain/entities/app_theme_mode.dart`, `dark` default,
+  anything unknown reads as dark) in `UserSettings.themeMode` /
+  `SettingsLoaded.themeMode`, event `ThemeModeChanged`, column
+  `UserSettings.theme_mode` (schema v5, in `_v5SettingsColumns`), written with
+  the whole row like the rest. **Phase 1: only the setting.** It is saved and
+  shown, but nothing reads it: the app is still dark whatever is picked
+  (`main.dart` is `ColorScheme.dark`, every screen uses the dark `AppColors`).
+  Phase 2 (applying Light to the app) waits for the user's GO.
 - **Alarm sound** (card after "Pick time delay", a `Switch` on the right; tapping
   anywhere on the card flips it): the **same setting as the home scene's Alarm
   button**, remembered across restarts. It lives in its own column,
@@ -447,12 +462,14 @@ Alarm sound and notifications are decoupled:
   `vacation`.
 - `ClockOutResult`: the ended session and whether it was `saved` (false inside the grace period).
 - `UserSettings`: accent color, clock format (12/24h), `alarmDelayMinutes`,
-  `annualVacationDays`, `remoteDaysPerWeek`.
+  `annualVacationDays`, `remoteDaysPerWeek`, `themeMode` (`AppThemeMode`).
 
 ## TODO / known gaps
 - **Theming:** only the dark cat set is used. Light variants exist in
   `assets/cats/` (`*_cat.svg`); switch in `CatAssets._variant` when light mode
-  is added.
+  is added. The **Theme** setting (Light / Dark) is saved but not applied yet
+  (phase 2): the app has no light colours, the `AppColors` are all dark and
+  `main.dart` is `ColorScheme.dark`.
 - **Calendar:** the header's collapse chevron and "more options" button do
   nothing yet. Tapping a grayed-out day from an adjacent month selects it but
   can't scroll the agenda to it (it isn't in the shown month).

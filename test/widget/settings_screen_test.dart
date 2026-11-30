@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:clock_app/common_widgets/common_widgets.dart';
 import 'package:clock_app/core/constants/app_constants.dart';
+import 'package:clock_app/domain/entities/app_theme_mode.dart';
 import 'package:clock_app/features/logs/bloc/logs_bloc.dart';
 import 'package:clock_app/features/settings/bloc/bank_balance_cubit.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
@@ -49,6 +50,7 @@ void main() {
     int vacationDays = 22,
     int remoteDays = 1,
     bool alarmSound = false,
+    AppThemeMode themeMode = AppThemeMode.dark,
     // The bonus balance; `null` = not read yet.
     Duration? bank = const Duration(hours: 2, minutes: 3),
   }) async {
@@ -83,6 +85,7 @@ void main() {
       alarmDelayMinutes: 15,
       annualVacationDays: vacationDays,
       remoteDaysPerWeek: remoteDays,
+      themeMode: themeMode,
     ));
     when(() => logsBloc.state).thenReturn(const LogsLoading());
     bankCubit = _MockBankCubit();
@@ -549,6 +552,88 @@ void main() {
       await openDialog(tester);
 
       expect(find.text('Now: −123 hours 45 minutes'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('the theme dropdown', () {
+    final dropdown = find.byType(PopupMenuButton<AppThemeMode>);
+
+    PopupMenuButton<AppThemeMode> theDropdown(WidgetTester tester) =>
+        tester.widget<PopupMenuButton<AppThemeMode>>(dropdown);
+
+    // The menu's entry for a theme.
+    Finder entry(AppThemeMode mode) => find.byWidgetPredicate(
+        (w) => w is PopupMenuItem<AppThemeMode> && w.value == mode);
+
+    testWidgets('is in the UI section, after the clock format', (tester) async {
+      await pumpSettings(tester);
+      final cards = find.byType(SettingsRow);
+      final clock = tester.getRect(cards.at(1));
+      final theme = tester.getRect(find.ancestor(
+          of: dropdown, matching: find.byType(SettingsRow)));
+      expect(theme.top, greaterThan(clock.bottom));
+      // ...and above the first card of the next section.
+      expect(theme.bottom, lessThan(tester.getRect(cards.at(3)).top));
+    });
+
+    testWidgets('opens on the theme that is saved', (tester) async {
+      await pumpSettings(tester, themeMode: AppThemeMode.light);
+      expect(theDropdown(tester).initialValue, AppThemeMode.light);
+
+      await pumpSettings(tester, themeMode: AppThemeMode.dark);
+      expect(theDropdown(tester).initialValue, AppThemeMode.dark);
+    });
+
+    testWidgets('lists Light and Dark', (tester) async {
+      await pumpSettings(tester);
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+
+      expect(entry(AppThemeMode.light), findsOneWidget);
+      expect(entry(AppThemeMode.dark), findsOneWidget);
+    });
+
+    testWidgets('picking Light sends it to the settings bloc', (tester) async {
+      await pumpSettings(tester, themeMode: AppThemeMode.dark);
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(entry(AppThemeMode.light));
+      await tester.pumpAndSettle();
+
+      final event = verify(() => settingsBloc.add(captureAny())).captured.single;
+      expect(event, isA<ThemeModeChanged>());
+      expect((event as ThemeModeChanged).mode, AppThemeMode.light);
+    });
+
+    testWidgets('tapping the card itself opens the menu too', (tester) async {
+      await pumpSettings(tester);
+      await tester.tap(find.byIcon(Icons.brightness_6_outlined));
+      await tester.pumpAndSettle();
+
+      expect(entry(AppThemeMode.dark), findsOneWidget);
+      verifyNever(() => settingsBloc.add(any()));
+    });
+
+    testWidgets('closing the menu without picking changes nothing',
+        (tester) async {
+      await pumpSettings(tester);
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(const Offset(2, 2)); // outside the menu
+      await tester.pumpAndSettle();
+
+      expect(entry(AppThemeMode.light), findsNothing);
+      verifyNever(() => settingsBloc.add(any()));
+    });
+
+    testWidgets('fits a narrow phone', (tester) async {
+      await pumpSettings(tester, size: const Size(320, 480));
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+
+      expect(entry(AppThemeMode.light), findsOneWidget); // it opened
       expect(tester.takeException(), isNull);
     });
   });

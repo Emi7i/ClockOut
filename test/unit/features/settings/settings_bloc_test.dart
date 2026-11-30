@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:clock_app/core/constants/app_constants.dart';
+import 'package:clock_app/domain/entities/app_theme_mode.dart';
 import 'package:clock_app/domain/entities/user_settings.dart';
 import 'package:clock_app/domain/repositories/user_settings_repository.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
@@ -252,6 +253,73 @@ void main() {
             'remoteDaysPerWeek', AppConstants.minRemoteDaysPerWeek),
       ],
     );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'loads the saved theme',
+      build: () {
+        when(() => mockSettingsRepo.getSettings()).thenAnswer((_) async =>
+            const UserSettings(
+              accentColorHex: 0xFF4CAF50,
+              is12HourFormat: false,
+              alarmDelayMinutes: 30,
+              themeMode: AppThemeMode.light,
+            ));
+        return SettingsBloc(settingsRepo: mockSettingsRepo);
+      },
+      act: (bloc) => bloc.add(const SettingsStarted()),
+      expect: () => [
+        isA<SettingsLoaded>()
+            .having((s) => s.themeMode, 'themeMode', AppThemeMode.light),
+      ],
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'ThemeModeChanged shows the new theme and saves the whole row',
+      build: buildSaving,
+      seed: () => loaded,
+      act: (bloc) => bloc.add(const ThemeModeChanged(AppThemeMode.light)),
+      expect: () => [
+        isA<SettingsLoaded>()
+            .having((s) => s.themeMode, 'themeMode', AppThemeMode.light),
+      ],
+      verify: (_) {
+        final row = written();
+        expect(row.themeMode, AppThemeMode.light);
+        // Everything else is written as it was.
+        expect(row.annualVacationDays, 25);
+        expect(row.remoteDaysPerWeek, 3);
+        expect(row.accentColorHex, 0xFFC8F000);
+        expect(row.is12HourFormat, true);
+        expect(row.alarmDelayMinutes, 45);
+        expect(row.recentAccentColors, [0xFF00E5FF]);
+      },
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'ThemeModeChanged does nothing until the settings are loaded',
+      build: buildSaving,
+      act: (bloc) => bloc.add(const ThemeModeChanged(AppThemeMode.light)),
+      expect: () => const <SettingsState>[],
+      verify: (_) => verifyNever(() => mockSettingsRepo.updateSettings(any())),
+    );
+
+    // The same trap for the theme: changing any other setting must not put it
+    // back to dark.
+    for (final (name, event) in <(String, SettingsEvent)>[
+      ('the accent colour', const AccentColorChanged(Color(0xFFFF4081))),
+      ('the clock format', const ClockFormatToggled()),
+      ('the alarm delay', const TimeDelayChanged(15)),
+      ('the vacation days', const VacationDaysChanged(30)),
+      ('the remote days', const RemoteDaysChanged(5)),
+    ]) {
+      blocTest<SettingsBloc, SettingsState>(
+        'changing $name keeps the theme',
+        build: buildSaving,
+        seed: () => loaded.copyWith(themeMode: AppThemeMode.light),
+        act: (bloc) => bloc.add(event),
+        verify: (_) => expect(written().themeMode, AppThemeMode.light),
+      );
+    }
 
     // The trap: every handler writes the whole row, so one that forgot a field
     // would quietly put its default back.

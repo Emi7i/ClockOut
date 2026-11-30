@@ -5,11 +5,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../core/constants/constants.dart';
+import '../../../domain/entities/app_theme_mode.dart';
 import '../../logs/bloc/logs_bloc.dart';
 import '../bloc/bank_balance_cubit.dart';
 import '../bloc/settings_bloc.dart';
 import '../widgets/bank_balance_editor.dart';
 import '../widgets/day_count_editor.dart';
+import '../widgets/settings_dropdown_row.dart';
 import '../widgets/settings_row.dart';
 import '../widgets/settings_dialog.dart';
 import '../widgets/settings_section_header.dart';
@@ -98,6 +100,22 @@ class SettingsScreen extends StatelessWidget {
                                 trailing: state is SettingsLoaded
                                     ? value(state.is12HourFormat ? '12h' : '24h')
                                     : null,
+                              ),
+                              SettingsDropdownRow<AppThemeMode>(
+                                icon: Icons.brightness_6_outlined,
+                                label: 'Theme',
+                                accentColor: accentColor,
+                                scale: s,
+                                value: state is SettingsLoaded
+                                    ? state.themeMode
+                                    : AppThemeMode.dark,
+                                options: const {
+                                  AppThemeMode.light: 'Light',
+                                  AppThemeMode.dark: 'Dark',
+                                },
+                                onChanged: (mode) => context
+                                    .read<SettingsBloc>()
+                                    .add(ThemeModeChanged(mode)),
                               ),
                             ]),
 

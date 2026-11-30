@@ -1,4 +1,5 @@
 import '../../core/constants/app_constants.dart';
+import 'app_theme_mode.dart';
 
 /// ─────────────────────────────────────────────────────────────
 ///  USER SETTINGS  –  Domain Entity
@@ -26,6 +27,9 @@ class UserSettings {
   /// "Remote: left/total" total).
   final int remoteDaysPerWeek;
 
+  /// The "Theme" the user picked (dark until they change it).
+  final AppThemeMode themeMode;
+
   const UserSettings({
     required this.accentColorHex,
     required this.is12HourFormat,
@@ -33,6 +37,7 @@ class UserSettings {
     this.recentAccentColors = const [],
     this.annualVacationDays = AppConstants.annualVacationDays,
     this.remoteDaysPerWeek = AppConstants.remoteDaysPerWeek,
+    this.themeMode = AppThemeMode.dark,
   });
 
   UserSettings copyWith({
@@ -42,6 +47,7 @@ class UserSettings {
     List<int>? recentAccentColors,
     int? annualVacationDays,
     int? remoteDaysPerWeek,
+    AppThemeMode? themeMode,
   }) {
     return UserSettings(
       accentColorHex: accentColorHex ?? this.accentColorHex,
@@ -50,6 +56,7 @@ class UserSettings {
       recentAccentColors: recentAccentColors ?? this.recentAccentColors,
       annualVacationDays: annualVacationDays ?? this.annualVacationDays,
       remoteDaysPerWeek: remoteDaysPerWeek ?? this.remoteDaysPerWeek,
+      themeMode: themeMode ?? this.themeMode,
     );
   }
 }
