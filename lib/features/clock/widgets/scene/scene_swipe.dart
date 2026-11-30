@@ -18,6 +18,22 @@ SceneTarget? sceneTargetForSwipe(
   return totalDy < 0 ? SceneTarget.night : SceneTarget.day;
 }
 
+/// Runs the scene [controller] to [target] at the fixed timeline speed (a full
+/// run takes [AppConstants.sceneDuration], a partial one less), turning around
+/// from where it is if it is already moving the other way. This is THE way the
+/// scene moves: a swipe, a tap on the sliding arrows and a ringing alarm all
+/// use it, so they all look the same.
+void playScene(AnimationController controller, SceneTarget target) {
+  final to = target == SceneTarget.night ? 1.0 : 0.0;
+  final remaining = (to - controller.value).abs();
+  if (remaining == 0) return;
+  controller.animateTo(
+    to,
+    duration: AppConstants.sceneDuration * remaining,
+    curve: Curves.linear,
+  );
+}
+
 /// Vertical swipe that triggers the Day↔Night animation.
 ///
 /// The scene does NOT follow the finger. Once the swipe has moved far enough
@@ -56,19 +72,7 @@ class _SceneSwipeState extends State<SceneSwipe> {
     final target = sceneTargetForSwipe(_totalDy);
     if (target == null) return;
     _fired = true;
-    _play(target);
-  }
-
-  void _play(SceneTarget target) {
-    final to = target == SceneTarget.night ? 1.0 : 0.0;
-    final remaining = (to - _c.value).abs();
-    if (remaining == 0) return;
-    // Constant speed: a full run takes sceneDuration, a partial one less.
-    _c.animateTo(
-      to,
-      duration: AppConstants.sceneDuration * remaining,
-      curve: Curves.linear,
-    );
+    playScene(_c, target);
   }
 
   @override

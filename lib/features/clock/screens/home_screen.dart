@@ -236,15 +236,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// The Day↔Night scene runs to Day when an alarm starts to ring (at the same
   /// constant speed as a swipe).
-  void _showDayForAlarm() {
-    final from = _progress.value;
-    if (from <= 0) return;
-    _progress.animateTo(
-      0,
-      duration: AppConstants.sceneDuration * from,
-      curve: Curves.linear,
-    );
-  }
+  void _showDayForAlarm() => playScene(_progress, SceneTarget.day);
 
   /// "Change start time": pick a time of day; the bloc moves the clock-in
   /// there, recalculates the end of the shift and re-schedules the alarms.
@@ -423,15 +415,16 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ),
               ),
-              // The "swipe up / down" hints: decoration only, the swiping is
-              // [SceneSwipe]'s. Always there: the Day one on the Day scene
-              // (shift or not), the Night one on the Night scene.
+              // The "swipe up / down" hints: the Day one on the Day scene
+              // (while the UFO is parked), the Night one on the Night scene.
+              // Tapping one does what swiping that way does.
               Positioned.fill(
                 child: SwipeHints(
                   scene: _progress,
                   intro: _intro,
                   lap: _loop,
                   ufoLapping: () => _loopFromAngle != null,
+                  onGo: (target) => playScene(_progress, target),
                 ),
               ),
               Positioned.fill(

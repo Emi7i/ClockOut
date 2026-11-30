@@ -1174,8 +1174,9 @@ void main() {
         }
       });
 
-      testWidgets('it is only decoration: no touches, hidden from screen '
-          'readers, and a swipe that starts on it still works', (t) async {
+      testWidgets('the pictures are only decoration (no touches, hidden from '
+          'screen readers), and a swipe that starts on them still works',
+          (t) async {
         current = shiftAt(const Duration(hours: 1));
         await pumpHome(t);
         expect(find.ancestor(of: dayLabel, matching: find.byType(IgnorePointer)),
@@ -1191,6 +1192,200 @@ void main() {
         await g.up();
         await play(t, const Duration(milliseconds: 1600));
         expect(nightLabel, findsOneWidget);
+      });
+
+      group('tapping the arrows (or their word) is a swipe', () {
+        final dayTap = find.byKey(const ValueKey('sliding-arrows-tap'));
+        final nightTap = find.byKey(const ValueKey('sliding-arrows-tap-night'));
+
+        Future<void> tapAt(WidgetTester t, Finder f) async {
+          await t.tapAt(t.getCenter(f));
+          await play(t, const Duration(milliseconds: 1600));
+        }
+
+        testWidgets('Day: a tap on the arrows takes the scene to Night, as a '
+            'swipe up does', (t) async {
+          current = shiftAt(const Duration(hours: 1));
+          await pumpHome(t);
+          expect(dayLabel, findsOneWidget);
+          await tapAt(t, arrow(1));
+          expect(nightLabel, findsOneWidget);
+          expect(dayLabel, findsNothing);
+          expect(changeStart, findsNothing); // Night: the Day panel is away
+        });
+
+        testWidgets('Day: so does a tap on the word', (t) async {
+          current = shiftAt(const Duration(hours: 1));
+          await pumpHome(t);
+          await tapAt(t, dayLabel);
+          expect(nightLabel, findsOneWidget);
+          expect(dayLabel, findsNothing);
+        });
+
+        testWidgets('Night: a tap on the arrows or the word takes it back to '
+            'Day, as a swipe down does', (t) async {
+          current = shiftAt(const Duration(hours: 1));
+          await pumpHome(t);
+          await tapAt(t, arrow(1)); // to Night
+          expect(nightLabel, findsOneWidget);
+          await tapAt(t, nightArrow(1));
+          expect(dayLabel, findsOneWidget);
+          expect(nightLabel, findsNothing);
+          expect(changeStart, findsOneWidget); // the Day panel is back
+
+          await tapAt(t, dayLabel); // to Night again
+          expect(nightLabel, findsOneWidget);
+          await tapAt(t, nightLabel);
+          expect(dayLabel, findsOneWidget);
+        });
+
+        testWidgets('it works before a shift starts too', (t) async {
+          await pumpHome(t);
+          expect(startShift, findsOneWidget);
+          await tapAt(t, arrow(0));
+          expect(nightLabel, findsOneWidget);
+          await tapAt(t, nightArrow(2));
+          expect(dayLabel, findsOneWidget);
+          expect(startShift, findsOneWidget);
+        });
+
+        testWidgets('it moves the scene exactly as a swipe does: the same '
+            'timeline, frame by frame', (t) async {
+          /// What is on screen every 100 ms after the gesture: the Day hint,
+          /// the Night hint, and the Day panel.
+          Future<List<String>> timeline(
+              WidgetTester t, Future<void> Function() gesture) async {
+            current = shiftAt(const Duration(hours: 1));
+            await pumpHome(t);
+            await gesture();
+            final seen = <String>[];
+            for (var i = 0; i < 18; i++) {
+              await t.pump(const Duration(milliseconds: 100));
+              seen.add('${dayLabel.evaluate().isNotEmpty ? 'D' : '-'}'
+                  '${nightLabel.evaluate().isNotEmpty ? 'N' : '-'}'
+                  '${changeStart.evaluate().isNotEmpty ? 'P' : '-'}');
+            }
+            return seen;
+          }
+
+          final byTap = await timeline(
+              t, () async => t.tapAt(t.getCenter(arrow(1))));
+          await t.pumpWidget(const SizedBox()); // start over
+          final bySwipe = await timeline(t, () async {
+            final g = await t.startGesture(t.getCenter(arrow(1)));
+            await g.moveBy(const Offset(0, -30));
+            await g.moveBy(const Offset(0, -100));
+            await g.up();
+          });
+          expect(byTap, bySwipe);
+          // ...and it did go all the way: Day hint and panel out, Night hint in.
+          expect(byTap.first, 'D-P');
+          expect(byTap.last, '-N-');
+        });
+
+        testWidgets('a tap while the scene is moving turns it around from '
+            'where it is, like a swipe the other way', (t) async {
+          current = shiftAt(const Duration(hours: 1));
+          await pumpHome(t);
+          // Day → Night, a quarter of the way from arriving: the Night hint
+          // is already in (it fades in from 55 % to 73 % of the scene).
+          await t.tapAt(t.getCenter(arrow(1)));
+          await play(t, AppConstants.sceneDuration * 0.75);
+          expect(nightTap, findsOneWidget);
+          expect(dayLabel, findsNothing);
+
+          // Tap it: the scene turns round where it is and runs back to Day.
+          await t.tapAt(t.getCenter(nightTap));
+          await play(t, AppConstants.sceneDuration * 0.3);
+          expect(nightLabel, findsNothing); // heading back: well below 55 %
+          await play(t, AppConstants.sceneDuration);
+          expect(dayLabel, findsOneWidget);
+          expect(nightLabel, findsNothing);
+        });
+
+        testWidgets('the Night bodies are refreshed when a tap starts the '
+            'scene moving to Night, like a swipe', (t) async {
+          current = shiftAt(const Duration(hours: 1));
+          await pumpHome(t);
+          clearInteractions(nightStats);
+          await t.tapAt(t.getCenter(arrow(1)));
+          await t.pump();
+          verify(() => nightStats.refresh()).called(1);
+        });
+
+        testWidgets('only the arrows and their word count: a tap beside them '
+            'does nothing', (t) async {
+          current = shiftAt(const Duration(hours: 1));
+          await pumpHome(t);
+          final c = t.getCenter(arrow(1));
+          await t.tapAt(Offset(c.dx - 100, c.dy)); // well to the left
+          await t.tapAt(Offset(c.dx + 100, c.dy)); // well to the right
+          await t.tapAt(Offset(c.dx, c.dy - 60)); // well above
+          await play(t, const Duration(milliseconds: 1600));
+          expect(dayLabel, findsOneWidget);
+          expect(nightLabel, findsNothing);
+        });
+
+        testWidgets('the Day hint cannot be tapped while it is hidden (the UFO '
+            'is flying)', (t) async {
+          await pumpHome(t);
+          final where = t.getCenter(arrow(1));
+          emit(shiftAt(const Duration(minutes: 1))); // Start Shift: it takes off
+          await play(t, const Duration(milliseconds: 600));
+          expect(dayLabel, findsNothing);
+          expect(dayTap, findsNothing);
+          await t.tapAt(where);
+          await play(t, const Duration(milliseconds: 1600));
+          expect(nightLabel, findsNothing); // still the Day scene
+        });
+
+        testWidgets('it is a button for screen readers, with a clear name',
+            (t) async {
+          final handle = t.ensureSemantics();
+          current = shiftAt(const Duration(hours: 1));
+          await pumpHome(t);
+          expect(find.bySemanticsLabel('Show statistics'), findsOneWidget);
+          expect(find.bySemanticsLabel('Show shift'), findsNothing);
+          // The pictures are not read out as well.
+          expect(find.bySemanticsLabel('statistics'), findsNothing);
+          await tapAt(t, dayTap);
+          expect(find.bySemanticsLabel('Show shift'), findsOneWidget);
+          expect(find.bySemanticsLabel('Show statistics'), findsNothing);
+          handle.dispose();
+        });
+
+        testWidgets('the tap area is easy to hit (at least 48 px) and stays '
+            'clear of the End shift early button', (t) async {
+          current = shiftAt(const Duration(hours: 1));
+          await pumpHome(t);
+          await onReferencePhone(t); // the phone the screens were tuned on
+          final area = t.getRect(dayTap);
+          expect(area.width, greaterThanOrEqualTo(48));
+          expect(area.height, greaterThanOrEqualTo(48));
+          // It holds the arrows and the word.
+          expect(area.contains(t.getCenter(arrow(0))), isTrue);
+          expect(area.contains(t.getCenter(arrow(2))), isTrue);
+          expect(area.contains(t.getCenter(dayLabel)), isTrue);
+          // ...and does not cover the button above it.
+          final pill = t.getRect(find
+              .ancestor(of: endEarly, matching: find.byType(GestureDetector))
+              .first);
+          expect(area.overlaps(pill), isFalse,
+              reason: 'tap area $area, End shift early $pill');
+        });
+
+        testWidgets('a tap on End shift early still goes to the button, not '
+            'to the arrows', (t) async {
+          current = shiftAt(const Duration(hours: 1));
+          await pumpHome(t);
+          await onReferencePhone(t);
+          await t.tapAt(t.getCenter(endEarly));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 400));
+          expect(find.text('End shift early?'), findsOneWidget); // its question
+          expect(nightLabel, findsNothing);
+          expect(dayLabel, findsOneWidget);
+        });
       });
 
       testWidgets('Figma\'s place for the arrows and their label, anchored to '

@@ -114,9 +114,10 @@ double arrowOpacity(SlidingArrowsKind kind, int index, double t) =>
 /// The "sliding arrows": three small chevrons stacked above the Earth whose
 /// brightness slides up and down in a loop, with a word under them. It says
 /// which way to swipe: UP for the statistics on the Day scene ("statistics"),
-/// DOWN for the shifts on the Night scene ("shift"). Purely decorative (the
-/// real swiping is `SceneSwipe`): its owner makes it untouchable and hidden
-/// from screen readers.
+/// DOWN for the shifts on the Night scene ("shift"). The pictures are only
+/// decoration (untouchable, hidden from screen readers); the arrows and the
+/// word together are ONE button, a tap area around both ([onTap], when given),
+/// so a tap does what swiping that way does.
 ///
 /// The positions are Figma's, raised by [liftUp], anchored to the bottom like
 /// the Earth and the caption, so the arrows keep their distance from the Earth
@@ -125,7 +126,16 @@ class SlidingArrows extends StatefulWidget {
   final SceneLayout layout;
   final SlidingArrowsKind kind;
 
-  const SlidingArrows({super.key, required this.layout, required this.kind});
+  /// Called when the arrows or their word are tapped. Null: not tappable (the
+  /// owner leaves it out while the hint is mostly faded out).
+  final VoidCallback? onTap;
+
+  const SlidingArrows({
+    super.key,
+    required this.layout,
+    required this.kind,
+    this.onTap,
+  });
 
   static const String asset = 'assets/icons/sliding_arrow.svg';
 
@@ -139,6 +149,18 @@ class SlidingArrows extends StatefulWidget {
 
   /// The label under the arrows of [kind].
   static String labelOf(SlidingArrowsKind kind) => _specOf(kind).label;
+
+  /// What a screen reader says for the tap area of [kind].
+  static String buttonLabelOf(SlidingArrowsKind kind) =>
+      kind == SlidingArrowsKind.day ? 'Show statistics' : 'Show shift';
+
+  /// The tap area, in design pixels: the arrows and the word under them, a
+  /// little wider than the pictures (centred on them) and about 60 px tall, so
+  /// it is easy to hit but stays clear of what is above it (the End shift early
+  /// button) and below it.
+  static const double tapHalfWidth = 40;
+  static const double _tapAbove = 2; // above the top arrow
+  static const double _tapBelow = 14; // below the middle of the word
 
   @override
   State<SlidingArrows> createState() => _SlidingArrowsState();
@@ -165,7 +187,7 @@ class _SlidingArrowsState extends State<SlidingArrows>
     final l = widget.layout;
     final kind = widget.kind;
     final lift = SlidingArrows.liftUp;
-    return Stack(
+    final pictures = Stack(
       children: [
         for (var i = 0; i < slidingArrowCount; i++)
           l.place(
@@ -205,6 +227,38 @@ class _SlidingArrowsState extends State<SlidingArrows>
             ),
           ),
         ),
+      ],
+    );
+
+    final tapTop = _spec.arrowsAt.dy - lift - SlidingArrows._tapAbove;
+    final tapBottom = _spec.labelCenter.dy - lift + SlidingArrows._tapBelow;
+    return Stack(
+      children: [
+        // Only decoration: no touches, nothing for a screen reader.
+        Positioned.fill(
+          child: IgnorePointer(child: ExcludeSemantics(child: pictures)),
+        ),
+        if (widget.onTap != null)
+          l.place(
+            _spec.labelCenter.dx - SlidingArrows.tapHalfWidth,
+            tapTop,
+            SlidingArrows.tapHalfWidth * 2,
+            tapBottom - tapTop,
+            bottomAnchored: true,
+            child: Semantics(
+              button: true,
+              label: SlidingArrows.buttonLabelOf(kind),
+              child: ExcludeSemantics(
+                child: GestureDetector(
+                  key: ValueKey(kind == SlidingArrowsKind.day
+                      ? 'sliding-arrows-tap'
+                      : 'sliding-arrows-tap-night'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onTap,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

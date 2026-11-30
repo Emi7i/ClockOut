@@ -256,12 +256,19 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   at its Figma position because Figma's line spacing for Iceland differs from
   Flutter's.
 - **Swipe hints = Figma's "sliding arrows" (`swipe_hint.dart` `SwipeHints`,
-  `sliding_arrows.dart` `SlidingArrows`):** three small chevrons stacked above
+  `sliding_arrows.dart` `SlidingArrows`), also a button:** three small chevrons stacked above
   the Earth, centred, whose brightness slides in a loop (`arrowOpacity`:
   Figma's keyframe times, its opacities rounded to the nearest 5 %, the
   `cubic-bezier(.37,0,.63,1)` ease), with a word under them in Iceland 16,
-  white at 60 %. Decoration only, never touched (`IgnorePointer`, hidden from
-  screen readers; the swiping is `SceneSwipe`'s). **Day, always** (Figma
+  white at 60 %. The pictures are decoration (`IgnorePointer`, hidden from screen
+  readers; a swipe that starts on them still swipes), but the arrows and their
+  word are ONE tap area (80 × ~60 design px, `SlidingArrows.onTap`; a button
+  "Show statistics" / "Show shift" for screen readers): a tap does exactly what
+  swiping that way does, because both call `playScene` (`scene_swipe.dart`, the
+  one place that moves the scene: constant speed, turns around from where it
+  is; a ringing alarm uses it too). Day tap → Night, Night tap → Day. A hint can
+  be tapped only while it is mostly visible (`SwipeHints.tappableAbove`, 50 %),
+  so the Day one cannot be while the UFO flies. **Day, always** (Figma
   `94:2730`): arrows pointing up and "statistics", 2 s loop, shown only while the
   UFO is PARKED: on the idle screen (above the Start Shift card) and on the
   running-shift screens (landed). It hides from the tap on Start Shift until
