@@ -7,10 +7,10 @@ abstract final class AppDimensions {
   static const double screenPaddingH = 20.0;
   static const double screenPaddingV = 18.0;
 
-  /// Height of `AppTopBar` below the status bar: its padding top and bottom
-  /// (2 × [screenPaddingV]) plus the 28 px clock line (40 px with the theme's
-  /// line height). Things that must stay clear of the top bar use it; a test
-  /// keeps it honest.
+  /// Height of the home scene's top bar (`GlassTopBar`) below the status bar,
+  /// in Figma px at the 388-wide frame (the bar scales it with the screen's
+  /// width): the 14 px above the glass buttons, their 54 px and a gap below.
+  /// Things that must stay clear of the top bar use it; a test keeps it honest.
   static const double topBarHeight = 76.0;
 
   // ── Border radius ─────────────────────────────────────────

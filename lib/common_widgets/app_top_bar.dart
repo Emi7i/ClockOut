@@ -4,7 +4,7 @@ import '../core/constants/constants.dart';
 /// ─────────────────────────────────────────────────────────────
 ///  APP TOP BAR
 ///  Gear icon (left) + time string (right).
-///  Used on Clock In, Clocked In, and Logs screens.
+///  Used on the Logs screen. (The home scene has its own: [GlassTopBar].)
 ///
 ///  Parameters:
 ///    [timeLabel]      – formatted time string, e.g. "8:55 am"

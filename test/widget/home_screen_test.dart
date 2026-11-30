@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:clock_app/common_widgets/common_widgets.dart';
 import 'package:clock_app/core/constants/constants.dart';
 import 'package:clock_app/domain/entities/log_entry.dart';
 import 'package:clock_app/features/clock/bloc/clock_bloc.dart';
@@ -71,7 +72,8 @@ void main() {
     ));
   });
 
-  Future<void> pumpHome(WidgetTester tester) async {
+  Future<void> pumpHome(WidgetTester tester,
+      {VoidCallback? onSettings, VoidCallback? onCalendar}) async {
     await tester.runAsync(() async {
       final dir = Platform.environment['FLUTTER_ROOT'] ?? '';
       final roboto = FontLoader('Roboto');
@@ -99,7 +101,10 @@ void main() {
           BlocProvider<SettingsBloc>.value(value: settingsBloc),
           BlocProvider<NightStatsCubit>.value(value: nightStats),
         ],
-        child: HomeScreen(onSettingsTap: () {}, onCalendarTap: () {}),
+        child: HomeScreen(
+          onSettingsTap: onSettings ?? () {},
+          onCalendarTap: onCalendar ?? () {},
+        ),
       ),
     ));
     await tester.pump();
@@ -493,6 +498,24 @@ void main() {
         for (var i = 0; i < short.length; i++) {
           expect(short[i] - short.first, closeTo(normal[i] - normal.first, 0.5));
         }
+      });
+
+      testWidgets('a wider phone: the top bar is taller (it scales with the '
+          'width), and the floor follows it', (t) async {
+        current = shiftAt(const Duration(hours: 6, minutes: 29));
+        await pumpHome(t);
+        statusBar(t, 48);
+        t.view.physicalSize = const Size(776 * 2, 500 * 2); // twice as wide
+        await t.pump();
+
+        final bar = t.getSize(find.byType(LiveClockTopBar)).height;
+        expect(bar, closeTo(AppDimensions.topBarHeight * 2, 0.5));
+        final wideFloor = 48 + bar + ShiftPanel.topBarGap;
+        expect(t.getTopLeft(art(changeStart)).dy, closeTo(wideFloor, 0.5));
+        expect(t.getTopLeft(art(changeStart)).dy,
+            greaterThanOrEqualTo(
+                t.getBottomLeft(find.byType(LiveClockTopBar)).dy +
+                    ShiftPanel.topBarGap - 0.5));
       });
 
       testWidgets('a phone with room is not affected by the floor', (t) async {
@@ -1268,8 +1291,11 @@ void main() {
       testWidgets('it uses the exported art', (t) async {
         current = shiftAt(const Duration(hours: 1));
         await pumpHome(t);
+        // (The top bar's glass buttons are SVG too: only the arrows count.)
         Set<String> art() => t
-            .widgetList<SvgPicture>(find.byType(SvgPicture))
+            .widgetList<SvgPicture>(find.descendant(
+                of: find.byType(SlidingArrows),
+                matching: find.byType(SvgPicture)))
             .map((w) => w.bytesLoader)
             .whereType<SvgAssetLoader>()
             .map((l) => l.assetName)
@@ -1301,6 +1327,83 @@ void main() {
       expect(changeStart, findsOneWidget);
     });
 
+  });
+
+  group('the top bar: the Alarm button is the alarm toggle', () {
+    final alarmButton = find.byWidgetPredicate(
+        (w) => w is GlassButton && w.icon == GlassIcon.alarm);
+    bool lit(WidgetTester t) => t.widget<GlassButton>(alarmButton).lit;
+
+    testWidgets('the four glass buttons are on the home screen, instead of '
+        'the old icons', (t) async {
+      await pumpHome(t);
+      expect(find.byType(GlassTopBar), findsOneWidget);
+      expect(find.bySemanticsLabel('Settings'), findsOneWidget);
+      expect(find.bySemanticsLabel('Calendar'), findsOneWidget);
+      expect(alarmButton, findsOneWidget);
+      expect(find.byType(AppTopBar), findsNothing);
+      expect(find.byIcon(Icons.settings), findsNothing);
+      expect(find.byIcon(Icons.calendar_month_rounded), findsNothing);
+    });
+
+    testWidgets('Settings and Calendar open their screens', (t) async {
+      var settings = 0, calendar = 0;
+      await pumpHome(t,
+          onSettings: () => settings++, onCalendar: () => calendar++);
+      await t.tap(find.bySemanticsLabel('Settings'));
+      await t.tap(find.bySemanticsLabel('Calendar'));
+      expect([settings, calendar], [1, 1]);
+    });
+
+    testWidgets('alarm off: unlit; tapping it asks the bloc to turn the '
+        'alarm on', (t) async {
+      await pumpHome(t);
+      expect(lit(t), isFalse);
+      await t.tap(alarmButton);
+      await t.pump();
+      verify(() => clockBloc.add(
+              any(that: isA<AlarmToggled>().having((e) => e.enabled, 'on', true))))
+          .called(1);
+    });
+
+    testWidgets('alarm on: lit; tapping it asks the bloc to turn it off',
+        (t) async {
+      current = ClockIdle(currentTime: DateTime(2026, 11, 24, 9), alarmEnabled: true);
+      await pumpHome(t);
+      expect(lit(t), isTrue);
+      await t.tap(alarmButton);
+      await t.pump();
+      verify(() => clockBloc.add(
+              any(that: isA<AlarmToggled>().having((e) => e.enabled, 'on', false))))
+          .called(1);
+    });
+
+    testWidgets('it follows the bloc: lit as soon as the alarm is switched '
+        'on, with or without a shift', (t) async {
+      await pumpHome(t);
+      expect(lit(t), isFalse);
+
+      emit(ClockIdle(currentTime: DateTime(2026, 11, 24, 9), alarmEnabled: true));
+      await t.pump(GlassButton.switchDuration * 2);
+      expect(lit(t), isTrue);
+
+      emit(ClockActive(
+        currentTime: DateTime.now(),
+        clockedInAt: DateTime.now().subtract(const Duration(hours: 1)),
+        remaining: const Duration(hours: 7),
+        alarmEnabled: true,
+      ));
+      await t.pump(GlassButton.switchDuration * 2);
+      expect(lit(t), isTrue);
+
+      emit(ClockActive(
+        currentTime: DateTime.now(),
+        clockedInAt: DateTime.now().subtract(const Duration(hours: 1)),
+        remaining: const Duration(hours: 7),
+      ));
+      await t.pump(GlassButton.switchDuration * 2);
+      expect(lit(t), isFalse);
+    });
   });
 
   group('one entry per day', () {

@@ -92,6 +92,33 @@ abstract final class AppColors {
   /// Left early: the early-leave cat.
   static const Color lateRed = Color(0xFFFF0004);
 
+  // ── Glass buttons (redesign) ──────────────────────────────
+  // The smoked-glass buttons of the home scene's top bar (Figma "Liquid glass").
+  // What glows or is lit takes the user's accent colour; these are the neutral
+  // parts of the glass.
+
+  /// The lit glass, top to bottom (its bottom edge also picks up the accent).
+  static const Color glassTop = Color(0xFF263747);
+  static const Color glassUpper = Color(0xFF101B29);
+  static const Color glassLower = Color(0xFF050C16);
+
+  /// Drop shadow under the glass, its inner bevel and its top shine.
+  static const Color glassShadow = Color(0xFF020611);
+  static const Color glassBevel = Color(0xFFB1D7F0);
+  static const Color glassShine = Color(0xFFE7F2FF);
+
+  /// The unlit (switched off) graphite glass, top to bottom, and its edges.
+  static const Color graphiteTop = Color(0xFF1F2226);
+  static const Color graphiteMid = Color(0xFF0D1013);
+  static const Color graphiteBottom = Color(0xFF121417);
+  static const Color graphiteEdge = Color(0xFFE5EFF4);
+  static const Color graphiteBevel = Color(0xFFC4CDD1);
+  static const Color graphiteShine = Color(0xFFE2ECF1);
+  static const Color graphiteShadow = Color(0xFF060606);
+
+  /// The icon on the unlit glass.
+  static const Color glassIconOff = Color(0xFF8A949E);
+
   // ── Add log popup (redesign) ──────────────────────────────
   /// Input fields and the slider track
   static const Color popupField = Color(0xFF3B3B3B);

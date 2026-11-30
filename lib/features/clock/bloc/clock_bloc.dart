@@ -76,7 +76,15 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     try {
       final active = await _repository.getActiveSession();
       if (active == null) {
-        emit(ClockIdle(currentTime: DateTime.now()));
+        // (This also runs whenever the app comes back to the foreground: the
+        // Alarm button keeps what it was set to.)
+        emit(ClockIdle(
+          currentTime: DateTime.now(),
+          alarmEnabled: switch (state) {
+            ClockIdle(:final alarmEnabled) => alarmEnabled,
+            _ => false,
+          },
+        ));
       } else {
         _startTicker();
 
@@ -168,6 +176,12 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     Emitter<ClockState> emit,
   ) async {
     try {
+      // The Alarm button is always on screen, so it keeps its setting when the
+      // shift ends instead of switching itself off.
+      final alarmEnabled = switch (state) {
+        ClockActive(:final alarmEnabled) => alarmEnabled,
+        _ => false,
+      };
       _ticker?.cancel();
       await _notificationService.cancelAllShiftNotifications();
 
@@ -177,6 +191,7 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
 
       emit(ClockIdle(
         currentTime: DateTime.now(),
+        alarmEnabled: alarmEnabled,
         sessionTooShort: !result.saved,
       ));
     } catch (e) {
@@ -202,6 +217,9 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     stopActiveAlarm();
 
     if (state case ClockActive active) {
+      // Switching the alarm silences the one that is ringing, so the sign must
+      // not keep saying "Stop alarm".
+      _isRinging = false;
       scheduleNextAlarm(override: true); // overrides current notif
       emit(_buildActiveState(active.clockedInAt, event.enabled));
     } else if (state case ClockIdle idle) {

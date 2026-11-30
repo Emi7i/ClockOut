@@ -492,18 +492,20 @@ class _DebugControls extends StatelessWidget {
   }
 }
 
-/// [AppTopBar] with a clock that keeps ticking (the idle bloc state has no
-/// ticker of its own).
+/// The home scene's [GlassTopBar] (Settings, the clock, the Alarm button and
+/// the Calendar), with a clock that keeps ticking (the idle bloc state has no
+/// ticker of its own). The Alarm button is the alarm toggle: it shows whether
+/// the alarm is on and switches it with [AlarmToggled].
 class LiveClockTopBar extends StatefulWidget {
   final bool is12Hour;
   final VoidCallback onSettingsTap;
-  final VoidCallback? onCalendarTap;
+  final VoidCallback onCalendarTap;
 
   const LiveClockTopBar({
     super.key,
     required this.is12Hour,
     required this.onSettingsTap,
-    this.onCalendarTap,
+    required this.onCalendarTap,
   });
 
   @override
@@ -530,10 +532,20 @@ class _LiveClockTopBarState extends State<LiveClockTopBar> {
 
   @override
   Widget build(BuildContext context) {
-    return AppTopBar(
-      timeLabel: DateFormatter.clockTime(_now, is12Hour: widget.is12Hour),
-      onSettingsTap: widget.onSettingsTap,
-      onCalendarTap: widget.onCalendarTap,
+    return BlocSelector<ClockBloc, ClockState, bool>(
+      selector: (state) => switch (state) {
+        ClockActive(:final alarmEnabled) => alarmEnabled,
+        ClockIdle(:final alarmEnabled) => alarmEnabled,
+        _ => false,
+      },
+      builder: (context, alarmOn) => GlassTopBar(
+        timeLabel: DateFormatter.clockTime(_now, is12Hour: widget.is12Hour),
+        alarmOn: alarmOn,
+        onSettingsTap: widget.onSettingsTap,
+        onAlarmTap: () =>
+            context.read<ClockBloc>().add(AlarmToggled(enabled: !alarmOn)),
+        onCalendarTap: widget.onCalendarTap,
+      ),
     );
   }
 }

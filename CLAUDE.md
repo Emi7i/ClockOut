@@ -178,6 +178,34 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   re-reads it on every bloc tick. Not carried across shifts. Tune the distance
   to the ring in `ShiftCaption.gap` and the size in `ShiftCaption.fontSize`
   (18: Figma's 16 plus 2).
+- **Top bar (`common_widgets/glass_top_bar.dart` `GlassTopBar`, Figma
+  `36:4521`, "Liquid glass"):** four pieces of smoked glass in a row: Settings
+  (gear), the clock (the time, Iceland 24, in the user's 12/24 h format), the
+  **Alarm button** and the Calendar. They replace the old gear, time text and
+  calendar icon on the home scene (Logs still uses `AppTopBar`).
+  **Everything that is blue in Figma is the user's accent colour**
+  (`Theme.of(context).colorScheme.primary`): the icons, their glow (a tight and
+  a wide soft shadow, drawn as blurred copies of the icon), the clock's digits,
+  the light along the bottom of each button, the faint glow around the glass,
+  and a little of it in the bottom of the glass and in the rim
+  (`GlassLook.lit`). Nothing is hard-coded cyan; the neutral glass colours are
+  `AppColors.glass*` / `graphite*`. The art is four SVG files
+  (`assets/icons/glass_*.svg`; the stroke is recoloured at run time, and the
+  Alarm button's speaker and its waves, `glass_alarm_*.svg`, are two files, as
+  in Figma); the glass itself is
+  painted in code (`GlassSurface`, `glass_surface.dart`) so it can take any
+  accent. It is laid out as the 388-wide Figma frame (buttons 57 × 54) and
+  scaled by the screen's width like the scene; its height is
+  `AppDimensions.topBarHeight` (scaled). The **Alarm button is the alarm
+  toggle**: lit (accent) = on, graphite with a grey speaker = off (Figma draws
+  the off state as a second button below; it is the same button). Tapping it
+  sends `AlarmToggled` (`LiveClockTopBar` reads `alarmEnabled` from
+  `ClockBloc`, with or without a shift). With no shift running the setting
+  lives in the idle state and the next Start Shift uses it; ending a shift and
+  coming back to the app (`ClockStarted` on resume) keep it. Switching it while
+  an alarm rings silences that ring and the sign goes back to "End shift". It is
+  not saved across a restart of the app while idle (a settings column would do
+  it).
 - **Running-shift screen (`ShiftPanel`, Figma `36:4521`, `90:777`, `94:2730`):**
   everything around the landed UFO, picked by `shiftPanelMode(ClockActive)`;
   it appears only once the UFO has landed (`ShiftTimeline.panelFade`), fades
@@ -204,8 +232,9 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
     other (only scaled by the width, so the "Change start time" button keeps its
     gap to the sign). On the reference phone the shift is exactly 0. It also
     **never rises above the top bar**: `SceneLayout.keepBelow(floor, designTop:)`,
-    the floor being the status bar + `AppDimensions.topBarHeight` (76, a test
-    checks it against the real bar) + `ShiftPanel.topBarGap`. The sign does not
+    the floor being the status bar + `AppDimensions.topBarHeight` (76 at the 388
+    frame, scaled with the width like the bar; a test checks it against the
+    real bar) + `ShiftPanel.topBarGap`. The sign does not
     jump when the button above it fades. No offset formulas: to move something,
     change its coordinate. (The Earth, the Night text and the caption stay
     anchored to the bottom, and the Start Shift card to the top, as before; the
@@ -283,7 +312,8 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
 
 ### Alerts
 Alarm sound and notifications are decoupled:
-- The **alarm toggle** controls only the loud hardware alarm (`alarm` package).
+- The **alarm toggle** (the Alarm button of the home scene's top bar) controls
+  only the loud hardware alarm (`alarm` package).
 - Notifications (`flutter_local_notifications`) are **always** scheduled and
   wake the screen. Toggle on → paired with the alarm; off → a silent
   notification.
@@ -312,8 +342,10 @@ Alarm sound and notifications are decoupled:
   can't scroll the agenda to it (it isn't in the shown month).
 - **Redesign:** bring Logs and Settings screens to the new Figma style; add the
   new nav bar (`AppNavBar` is still used by Logs and Settings).
-- **Home scene:** the home scene has no alarm-toggle UI yet (`AlarmToggle` in
-  `common_widgets` is unused). `AlarmRingingScreen` is unused and can go.
+- **Home scene:** `AlarmToggle` in `common_widgets` is unused now that the Alarm
+  button of the top bar is the toggle. `AlarmRingingScreen` is unused and can
+  go. The alarm setting is not saved while no shift runs, so after the app is
+  closed and opened again it is off (a settings column would fix that).
 - **Adjust the bank:** `AdjustBankUseCase` exists but no screen uses it yet
   (planned: a Settings row that asks for the balance you want).
 - **Vacation cat is a placeholder** (`assets/cats/vacation_cat*.svg`) — replace

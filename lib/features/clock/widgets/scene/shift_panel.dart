@@ -81,14 +81,15 @@ class ShiftPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The lowest the top bar reaches: the status bar plus the bar itself. The
-    // screens follow the screen's height but never rise above this line.
-    final floor = MediaQuery.paddingOf(context).top +
-        AppDimensions.topBarHeight +
-        topBarGap;
+    final statusBar = MediaQuery.paddingOf(context).top;
     return LayoutBuilder(
       builder: (context, constraints) {
         final layout = SceneLayout(constraints.biggest);
+        // The lowest the top bar reaches: the status bar plus the bar itself
+        // (which grows with the screen's width, as the scene does). The
+        // screens follow the screen's height but never rise above this line.
+        final floor =
+            statusBar + AppDimensions.topBarHeight * layout.scale + topBarGap;
         return AnimatedBuilder(
           animation: Listenable.merge([scene, intro]),
           child: AnimatedSwitcher(

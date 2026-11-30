@@ -72,6 +72,15 @@ abstract final class AppTextStyles {
     color: Color(0xFFFFFFFF),
   );
 
+  /// The time on the clock button of the top bar. Figma: Iceland 24 (design px;
+  /// scaled where it is used). The colour is the user's accent, set there.
+  static const TextStyle glassClock = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 24,
+    color: Color(0xFFFFFFFF),
+  );
+
   /// The label beside the swipe hint's chevrons. Figma: Iceland 16, white at
   /// 62 %, rounded to 60 % (design px; scaled where it is used).
   static const TextStyle swipeHint = TextStyle(
