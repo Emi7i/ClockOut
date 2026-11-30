@@ -44,6 +44,20 @@ void main() {
       ],
     );
 
+    test('starts already loaded when given initial settings', () {
+      final bloc = SettingsBloc(
+        settingsRepo: mockSettingsRepo,
+        initial: SettingsLoaded.fromSettings(tSettings),
+      );
+      addTearDown(bloc.close);
+
+      expect(
+        bloc.state,
+        isA<SettingsLoaded>()
+            .having((s) => s.accentColor, 'accentColor', const Color(0xFF4CAF50)),
+      );
+    });
+
     blocTest<SettingsBloc, SettingsState>(
       'emits updated state and calls repository when ClockFormatToggled',
       build: () {

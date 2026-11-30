@@ -55,8 +55,17 @@ void main() async {
   final getDayAllowances = GetDayAllowancesUseCase(settingsRepo);
   final adjustBank = AdjustBankUseCase(logRepo, bankRepo);
 
+  SettingsLoaded? initialSettings;
+  try {
+    initialSettings =
+        SettingsLoaded.fromSettings(await settingsRepo.getSettings());
+  } catch (_) {
+    // SettingsBloc falls back to loading them itself and reports the error.
+  }
+
   runApp(
     ClockApp(
+      initialSettings: initialSettings,
       clockIn: clockIn,
       clockOut: clockOut,
       getLogs: getLogs,
@@ -98,9 +107,11 @@ class ClockApp extends StatelessWidget {
   final LogRepository logRepo;
   final UserSettingsRepository settingsRepo;
   final NotificationService notificationService;
+  final SettingsLoaded? initialSettings;
 
   const ClockApp({
     super.key,
+    this.initialSettings,
     required this.clockIn,
     required this.clockOut,
     required this.getLogs,
@@ -144,9 +155,14 @@ class ClockApp extends StatelessWidget {
           )..add(const LogsStarted()),
         ),
         BlocProvider(
-          create: (_) => SettingsBloc(
-            settingsRepo: settingsRepo,
-          )..add(const SettingsStarted()),
+          create: (_) {
+            final bloc = SettingsBloc(
+              settingsRepo: settingsRepo,
+              initial: initialSettings,
+            );
+            if (initialSettings == null) bloc.add(const SettingsStarted());
+            return bloc;
+          },
         ),
       ],
       child: BlocBuilder<SettingsBloc, SettingsState>(

@@ -9,7 +9,6 @@ repeating end-of-shift alerts, a log history, and a calendar view of logs.
 flutter pub get
 flutter analyze          # must stay clean
 flutter test             # unit, widget, integration and architecture tests
-flutter run -d <device>  # `flutter devices` lists them
 ```
 
 Widget tests load real fonts (Roboto from the Flutter SDK cache, Iceland from

@@ -13,10 +13,13 @@ const int _maxRecentColors = 5;
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final UserSettingsRepository _settingsRepo;
 
+  /// [initial] is read in main() so the first frame already has the saved
+  /// accent instead of flashing the default.
   SettingsBloc({
     required UserSettingsRepository settingsRepo,
+    SettingsLoaded? initial,
   })  : _settingsRepo = settingsRepo,
-        super(const SettingsLoading()) {
+        super(initial ?? const SettingsLoading()) {
     on<SettingsStarted>(_onStarted);
     on<AccentColorChanged>(_onAccentColorChanged);
     on<ClockFormatToggled>(_onClockFormatToggled);
@@ -30,15 +33,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       SettingsStarted _, Emitter<SettingsState> emit) async {
     try {
       final settings = await _settingsRepo.getSettings();
-      emit(SettingsLoaded(
-        accentColor: Color(settings.accentColorHex),
-        is12HourFormat: settings.is12HourFormat,
-        alarmDelayMinutes: settings.alarmDelayMinutes,
-        recentColors: settings.recentAccentColors.map(Color.new).toList(),
-        annualVacationDays: settings.annualVacationDays,
-        remoteDaysPerWeek: settings.remoteDaysPerWeek,
-        themeMode: settings.themeMode,
-      ));
+      emit(SettingsLoaded.fromSettings(settings));
     } catch (e) {
       emit(SettingsError(e.toString()));
     }

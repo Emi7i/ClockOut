@@ -33,6 +33,18 @@ final class SettingsLoaded extends SettingsState {
     this.themeMode = AppThemeMode.dark,
   });
 
+  factory SettingsLoaded.fromSettings(UserSettings settings) {
+    return SettingsLoaded(
+      accentColor: Color(settings.accentColorHex),
+      is12HourFormat: settings.is12HourFormat,
+      alarmDelayMinutes: settings.alarmDelayMinutes,
+      recentColors: settings.recentAccentColors.map(Color.new).toList(),
+      annualVacationDays: settings.annualVacationDays,
+      remoteDaysPerWeek: settings.remoteDaysPerWeek,
+      themeMode: settings.themeMode,
+    );
+  }
+
   SettingsLoaded copyWith({
     Color? accentColor,
     bool? is12HourFormat,
