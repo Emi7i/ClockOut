@@ -12,8 +12,9 @@ import '../../domain/entities/log_entry.dart';
 ///                                             min over adds no bonus)
 /// ─────────────────────────────────────────────────────────────
 abstract final class CatAssets {
-  /// Every cat comes in a light and a dark variant.
-  /// TODO: choose by theme once light mode exists — only dark is used for now.
+  /// Every cat comes in a light and a dark variant. The paths below are the
+  /// dark ones (the app's own look); [themed] turns one into the light cat for
+  /// the Light theme.
   static const String _variant = '_dark';
 
   static const String _dir = 'assets/cats';
@@ -24,6 +25,11 @@ abstract final class CatAssets {
 
   /// TODO: placeholder art — replace `vacation_cat*.svg` with the real cat.
   static const String vacation = '$_dir/vacation_cat$_variant.svg';
+
+  /// [asset] (one of the cats above) as it should look in the current theme:
+  /// the same cat, drawn for a white screen when [light], untouched otherwise.
+  static String themed(String asset, {required bool light}) =>
+      light ? asset.replaceFirst('$_variant.svg', '.svg') : asset;
 
   static String forLog(LogEntry log) {
     switch (log.type) {

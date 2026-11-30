@@ -2,6 +2,8 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:clock_app/core/constants/app_constants.dart';
+import 'package:clock_app/domain/entities/app_theme_mode.dart';
 import 'package:clock_app/domain/entities/user_settings.dart';
 import 'package:clock_app/domain/repositories/user_settings_repository.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
@@ -124,5 +126,221 @@ void main() {
         ),
       ],
     );
+  });
+
+  group('SettingsBloc: vacation days a year and remote days a week', () {
+    const loaded = SettingsLoaded(
+      accentColor: Color(0xFFC8F000),
+      is12HourFormat: true,
+      alarmDelayMinutes: 45,
+      recentColors: [Color(0xFF00E5FF)],
+      annualVacationDays: 25,
+      remoteDaysPerWeek: 3,
+    );
+
+    /// The settings row the bloc wrote last.
+    UserSettings written() =>
+        verify(() => mockSettingsRepo.updateSettings(captureAny()))
+            .captured
+            .last as UserSettings;
+
+    SettingsBloc buildSaving() {
+      when(() => mockSettingsRepo.updateSettings(any()))
+          .thenAnswer((_) async {});
+      return SettingsBloc(settingsRepo: mockSettingsRepo);
+    }
+
+    blocTest<SettingsBloc, SettingsState>(
+      'loads the saved allowances',
+      build: () {
+        when(() => mockSettingsRepo.getSettings()).thenAnswer((_) async =>
+            const UserSettings(
+              accentColorHex: 0xFF4CAF50,
+              is12HourFormat: false,
+              alarmDelayMinutes: 30,
+              annualVacationDays: 28,
+              remoteDaysPerWeek: 2,
+            ));
+        return SettingsBloc(settingsRepo: mockSettingsRepo);
+      },
+      act: (bloc) => bloc.add(const SettingsStarted()),
+      expect: () => [
+        isA<SettingsLoaded>()
+            .having((s) => s.annualVacationDays, 'annualVacationDays', 28)
+            .having((s) => s.remoteDaysPerWeek, 'remoteDaysPerWeek', 2),
+      ],
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'VacationDaysChanged shows the new number and saves the whole row',
+      build: buildSaving,
+      seed: () => loaded,
+      act: (bloc) => bloc.add(const VacationDaysChanged(30)),
+      expect: () => [
+        isA<SettingsLoaded>()
+            .having((s) => s.annualVacationDays, 'annualVacationDays', 30),
+      ],
+      verify: (_) {
+        final row = written();
+        expect(row.annualVacationDays, 30);
+        // Everything else is written as it was.
+        expect(row.remoteDaysPerWeek, 3);
+        expect(row.accentColorHex, 0xFFC8F000);
+        expect(row.is12HourFormat, true);
+        expect(row.alarmDelayMinutes, 45);
+        expect(row.recentAccentColors, [0xFF00E5FF]);
+      },
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'RemoteDaysChanged shows the new number and saves the whole row',
+      build: buildSaving,
+      seed: () => loaded,
+      act: (bloc) => bloc.add(const RemoteDaysChanged(5)),
+      expect: () => [
+        isA<SettingsLoaded>()
+            .having((s) => s.remoteDaysPerWeek, 'remoteDaysPerWeek', 5),
+      ],
+      verify: (_) {
+        final row = written();
+        expect(row.remoteDaysPerWeek, 5);
+        expect(row.annualVacationDays, 25);
+        expect(row.accentColorHex, 0xFFC8F000);
+        expect(row.is12HourFormat, true);
+        expect(row.alarmDelayMinutes, 45);
+        expect(row.recentAccentColors, [0xFF00E5FF]);
+      },
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'zero remote days is allowed',
+      build: buildSaving,
+      seed: () => loaded,
+      act: (bloc) => bloc.add(const RemoteDaysChanged(0)),
+      expect: () => [
+        isA<SettingsLoaded>()
+            .having((s) => s.remoteDaysPerWeek, 'remoteDaysPerWeek', 0),
+      ],
+      verify: (_) => expect(written().remoteDaysPerWeek, 0),
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'the vacation days are kept inside the limits the dialog offers',
+      build: buildSaving,
+      seed: () => loaded,
+      act: (bloc) => bloc
+        ..add(const VacationDaysChanged(500))
+        ..add(const VacationDaysChanged(-3)),
+      expect: () => [
+        isA<SettingsLoaded>().having((s) => s.annualVacationDays,
+            'annualVacationDays', AppConstants.maxAnnualVacationDays),
+        isA<SettingsLoaded>().having((s) => s.annualVacationDays,
+            'annualVacationDays', AppConstants.minAnnualVacationDays),
+      ],
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'the remote days are kept inside the limits the dialog offers',
+      build: buildSaving,
+      seed: () => loaded,
+      act: (bloc) => bloc
+        ..add(const RemoteDaysChanged(99))
+        ..add(const RemoteDaysChanged(-3)),
+      expect: () => [
+        isA<SettingsLoaded>().having((s) => s.remoteDaysPerWeek,
+            'remoteDaysPerWeek', AppConstants.maxRemoteDaysPerWeek),
+        isA<SettingsLoaded>().having((s) => s.remoteDaysPerWeek,
+            'remoteDaysPerWeek', AppConstants.minRemoteDaysPerWeek),
+      ],
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'loads the saved theme',
+      build: () {
+        when(() => mockSettingsRepo.getSettings()).thenAnswer((_) async =>
+            const UserSettings(
+              accentColorHex: 0xFF4CAF50,
+              is12HourFormat: false,
+              alarmDelayMinutes: 30,
+              themeMode: AppThemeMode.light,
+            ));
+        return SettingsBloc(settingsRepo: mockSettingsRepo);
+      },
+      act: (bloc) => bloc.add(const SettingsStarted()),
+      expect: () => [
+        isA<SettingsLoaded>()
+            .having((s) => s.themeMode, 'themeMode', AppThemeMode.light),
+      ],
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'ThemeModeChanged shows the new theme and saves the whole row',
+      build: buildSaving,
+      seed: () => loaded,
+      act: (bloc) => bloc.add(const ThemeModeChanged(AppThemeMode.light)),
+      expect: () => [
+        isA<SettingsLoaded>()
+            .having((s) => s.themeMode, 'themeMode', AppThemeMode.light),
+      ],
+      verify: (_) {
+        final row = written();
+        expect(row.themeMode, AppThemeMode.light);
+        // Everything else is written as it was.
+        expect(row.annualVacationDays, 25);
+        expect(row.remoteDaysPerWeek, 3);
+        expect(row.accentColorHex, 0xFFC8F000);
+        expect(row.is12HourFormat, true);
+        expect(row.alarmDelayMinutes, 45);
+        expect(row.recentAccentColors, [0xFF00E5FF]);
+      },
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'ThemeModeChanged does nothing until the settings are loaded',
+      build: buildSaving,
+      act: (bloc) => bloc.add(const ThemeModeChanged(AppThemeMode.light)),
+      expect: () => const <SettingsState>[],
+      verify: (_) => verifyNever(() => mockSettingsRepo.updateSettings(any())),
+    );
+
+    // The same trap for the theme: changing any other setting must not put it
+    // back to dark.
+    for (final (name, event) in <(String, SettingsEvent)>[
+      ('the accent colour', const AccentColorChanged(Color(0xFFFF4081))),
+      ('the clock format', const ClockFormatToggled()),
+      ('the alarm delay', const TimeDelayChanged(15)),
+      ('the vacation days', const VacationDaysChanged(30)),
+      ('the remote days', const RemoteDaysChanged(5)),
+    ]) {
+      blocTest<SettingsBloc, SettingsState>(
+        'changing $name keeps the theme',
+        build: buildSaving,
+        seed: () => loaded.copyWith(themeMode: AppThemeMode.light),
+        act: (bloc) => bloc.add(event),
+        verify: (_) => expect(written().themeMode, AppThemeMode.light),
+      );
+    }
+
+    // The trap: every handler writes the whole row, so one that forgot a field
+    // would quietly put its default back.
+    for (final (name, event, vacation, remote) in <(String, SettingsEvent, int, int)>[
+      ('the accent colour', const AccentColorChanged(Color(0xFFFF4081)), 25, 3),
+      ('the clock format', const ClockFormatToggled(), 25, 3),
+      ('the alarm delay', const TimeDelayChanged(15), 25, 3),
+      ('the vacation days', const VacationDaysChanged(30), 30, 3),
+      ('the remote days', const RemoteDaysChanged(5), 25, 5),
+    ]) {
+      blocTest<SettingsBloc, SettingsState>(
+        'changing $name keeps the other allowance',
+        build: buildSaving,
+        seed: () => loaded,
+        act: (bloc) => bloc.add(event),
+        verify: (_) {
+          final row = written(); // (verify() can be used once per call)
+          expect(row.annualVacationDays, vacation);
+          expect(row.remoteDaysPerWeek, remote);
+        },
+      );
+    }
   });
 }

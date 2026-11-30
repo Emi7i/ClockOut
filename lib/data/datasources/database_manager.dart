@@ -95,6 +95,29 @@ class DatabaseManager {
     );
   }
 
+  /// Whether the alarm sound is on (false when never set). A column of its own
+  /// that [updateSettings] never writes, so saving any other setting cannot
+  /// switch it back.
+  Future<bool> getAlarmSoundEnabled() async {
+    final db = await database;
+    final rows = await db.query(
+      DatabaseHelper.tableSettings,
+      columns: [DatabaseHelper.colAlarmSoundEnabled],
+      limit: 1,
+    );
+    if (rows.isEmpty) return false;
+    return rows.first[DatabaseHelper.colAlarmSoundEnabled] == 1;
+  }
+
+  Future<void> setAlarmSoundEnabled(bool enabled) async {
+    final db = await database;
+    // The settings table only ever has one row.
+    await db.update(
+      DatabaseHelper.tableSettings,
+      {DatabaseHelper.colAlarmSoundEnabled: enabled ? 1 : 0},
+    );
+  }
+
   // --- Active Session Helper Methods ---
 
   Future<ActiveSessionDto?> getActiveSession() async {

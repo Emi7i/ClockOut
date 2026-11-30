@@ -1,3 +1,4 @@
+import '../../../../core/utils/duration_formatter.dart';
 import '../../../../domain/tracks/bonus_track.dart';
 import '../../../../domain/tracks/remote_track.dart';
 import '../../../../domain/tracks/vacation_track.dart';
@@ -30,11 +31,11 @@ NightStatText vacationStat(VacationStatus s) => NightStatText(
       value: '${s.daysLeft}/${s.daysAvailable}',
     );
 
-/// "Remote:" / "1/1" / "left this week": the weekly remote day is free (1) or
-/// already used (0).
+/// "Remote:" / "1/2" / "left this week": remote days not yet taken this week
+/// over the weekly allowance.
 NightStatText remoteStat(RemoteStatus s) => NightStatText(
       title: 'Remote:',
-      value: '${s.available ? 1 : 0}/1',
+      value: '${s.daysLeft}/${s.daysAvailable}',
       note: 'left this week',
     );
 
@@ -47,17 +48,7 @@ NightStatText bonusStat(BonusStatus s) => NightStatText(
 
 /// "2 hours 3 minutes", "1 hour", "45 minutes", "1 minute", "0 minutes"; a
 /// minus sign in front for an overdrawn bank ("−1 hour 30 minutes").
-String formatBonus(Duration d) {
-  final total = d.abs().inMinutes;
-  if (total == 0) return '0 minutes';
-  final h = total ~/ 60;
-  final m = total % 60;
-  final parts = [
-    if (h > 0) h == 1 ? '1 hour' : '$h hours',
-    if (m > 0) m == 1 ? '1 minute' : '$m minutes',
-  ];
-  return '${d.isNegative ? '−' : ''}${parts.join(' ')}';
-}
+String formatBonus(Duration d) => DurationFormatter.balance(d);
 
 /// The text for [body] given the current [values].
 NightStatText nightStat(NightBody body, NightTrackValues values) =>

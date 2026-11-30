@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/memory_bank_repository.dart';
 import '../../../helpers/memory_log_repository.dart';
+import '../../../helpers/memory_settings_repository.dart';
 
 /// The Night stats watch the date: when it changes they recalculate by
 /// themselves. These tests run on the widget-test clock, so a "midnight" costs
@@ -30,6 +31,7 @@ void main() {
       NightStatsCubit(
         getLogs: GetLogsUseCase(MemoryLogRepository(logs)),
         getStartingBalance: GetStartingBalanceUseCase(MemoryBankRepository()),
+        getDayAllowances: defaultDayAllowances(),
         now: now,
       );
 

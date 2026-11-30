@@ -38,6 +38,7 @@ class AgendaSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    final palette = AppPalette.of(context);
     final isToday = MonthGrid.isSameDay(day, today);
 
     return Column(
@@ -45,13 +46,13 @@ class AgendaSection extends StatelessWidget {
       children: [
         Container(
           height: headerHeight,
-          color: AppColors.agendaHeader,
+          color: palette.header,
           padding: const EdgeInsets.symmetric(horizontal: 15),
           alignment: Alignment.centerLeft,
           child: Text(
             _title,
             style: AppTextStyles.agendaHeader.copyWith(
-              color: isToday ? accent : AppColors.calendarText,
+              color: isToday ? accent : palette.textSoft,
               fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
             ),
           ),

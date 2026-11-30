@@ -16,7 +16,7 @@ class NightTrackValues {
   /// Top comet: the year's vacation days.
   final VacationStatus vacation;
 
-  /// Lower comet: the weekly remote day.
+  /// Lower comet: the week's remote days.
   final RemoteStatus remote;
 
   /// Moon: bonus hours' progress to the next vacation day.

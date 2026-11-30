@@ -8,7 +8,7 @@ import '../tracks/vacation_track.dart';
 ///  Everything the app shows about vacation, remote days and bonus is
 ///  CALCULATED from the logs, never stored. Each function takes `now`, so
 ///  the year and the week are windows that simply move on: January 1 gives
-///  the 22 vacation days back, Sunday gives the remote day back, and nothing
+///  the vacation days back, Sunday gives the remote days back, and nothing
 ///  carries over.
 /// ─────────────────────────────────────────────────────────────
 
@@ -20,16 +20,18 @@ Duration bankBalance(Iterable<LogEntry> logs,
 
 /// Vacation days taken in the calendar year of [now]: the vacation logs dated
 /// in that year, except the ones paid from the time bank (those cost bank
-/// hours instead of a day of the yearly allowance, [AppConstants.annualVacationDays]).
+/// hours instead of a day of the yearly allowance).
 int vacationDaysTaken(Iterable<LogEntry> logs, {required DateTime now}) => logs
     .where((l) => l.vacation && !l.usedBank && l.date.year == now.year)
     .length;
 
-/// The vacation track for the year of [now]: the fixed yearly allowance minus
-/// the days taken.
+/// The vacation track for the year of [now]: the yearly allowance
+/// ([annualDays], the user's setting) minus the days taken.
 VacationStatus vacationStatusOf(Iterable<LogEntry> logs,
-        {required DateTime now}) =>
-    vacationStatus(takenDays: vacationDaysTaken(logs, now: now));
+        {required DateTime now,
+        int annualDays = AppConstants.annualVacationDays}) =>
+    vacationStatus(
+        takenDays: vacationDaysTaken(logs, now: now), annualDays: annualDays);
 
 /// Remote days taken in the week (Sunday to Saturday) of [now].
 int remoteDaysTaken(Iterable<LogEntry> logs, {required DateTime now}) {
@@ -44,10 +46,13 @@ int remoteDaysTaken(Iterable<LogEntry> logs, {required DateTime now}) {
   }).length;
 }
 
-/// The remote track for the week of [now]: one remote day a week, used up as
-/// soon as a remote log falls in the week.
-RemoteStatus remoteStatusOf(Iterable<LogEntry> logs, {required DateTime now}) =>
-    RemoteStatus(available: remoteDaysTaken(logs, now: now) < 1);
+/// The remote track for the week of [now]: the weekly allowance
+/// ([weeklyDays], the user's setting) minus the remote logs dated in the week.
+RemoteStatus remoteStatusOf(Iterable<LogEntry> logs,
+        {required DateTime now,
+        int weeklyDays = AppConstants.remoteDaysPerWeek}) =>
+    RemoteStatus.fromTaken(
+        takenDays: remoteDaysTaken(logs, now: now), weeklyDays: weeklyDays);
 
 /// All the bonus hours ever earned: the positive day bonuses only (leaving
 /// early and bank-paid vacations don't reduce it). For the Progress tab, not

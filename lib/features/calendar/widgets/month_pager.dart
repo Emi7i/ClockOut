@@ -171,7 +171,11 @@ class _WeekdayLabels extends StatelessWidget {
           for (final label in DateFormatter.weekdayInitials)
             Expanded(
               child: Center(
-                child: Text(label, style: AppTextStyles.calendarWeekday),
+                child: Text(
+                  label,
+                  style: AppTextStyles.calendarWeekday
+                      .copyWith(color: AppPalette.of(context).detail),
+                ),
               ),
             ),
         ],

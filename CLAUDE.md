@@ -52,8 +52,9 @@ The app is being **redesigned from Figma** ("Orbit App – Earth Day Night",
 file `XPIeLgaUoCSYFzCVQ5coOY`). The calendar screen (node `55:4335`) is the
 first redesigned screen: Roboto, near-black surfaces, accent color taken from
 the user's setting where Figma uses blue. The Clock tab is the animated
-Day/Night **home scene** (below). Logs and Settings still use the old layout
-until they are redone (they now share the new fonts).
+Day/Night **home scene** (below). Settings follows its own Figma mock (node
+`118:646`, "Settings screen mock", below). Logs
+still uses the old layout until it is redone (it now shares the new fonts).
 
 Cats and icons are SVG (rendered with `flutter_svg`). The home scene's art is
 transparent PNGs in `assets/home/`, one per independently animating layer
@@ -94,20 +95,35 @@ to Figma: tune values in code, in the one place noted below.
   balance may go negative and can always be taken from.
 - **Adjusting the bank:** `AdjustBankUseCase(wantedBalance)` sets the starting
   balance to `wanted − Σ bonuses`, i.e. adds or subtracts exactly the
-  difference; the logs are never touched, and later logs add on top. There is
-  no UI for it yet (planned as a Settings row). "Delete all logs" empties the
+  difference; the logs are never touched, and later logs add on top. It is
+  reached from the **"Adjust bonus balance"** row in Settings (below).
+  "Delete all logs" empties the
   logs but keeps the starting balance. Schema **v4** only added the `TimeBank`
   table: older databases open with every row intact and a starting balance of
   0, so the bank total never moves (`onOpen` re-creates the table if a v4
-  database lacks it). Day rules live in `domain/logs/day_rules.dart`.
+  database lacks it). Schema **v5** added `UserSettings.annual_vacation_days`
+  (default 22), `remote_days_per_week` (default 1), `alarm_sound_enabled`
+  (default 0) and `theme_mode` (default `'dark'`); older databases get the
+  defaults, every other setting
+  untouched. (The latest release is v3, so v4 and v5 are unreleased and new
+  settings columns go into the v5 step: `_v5SettingsColumns` in
+  `database_helper.dart`. `onOpen` adds any of them a v5 database made earlier
+  in development lacks.) Day rules live in `domain/logs/day_rules.dart`.
 - **Counters are calculated, never stored** (`domain/stats/ledger_stats.dart`,
-  `now` always passed in): vacation = a fixed `annualVacationDays` (22) a
-  calendar year minus the vacation logs dated that year (a bank-paid vacation
-  is paid from the bank and does **not** use one of the 22); remote = one a
-  week (Sunday–Saturday), used up by a remote log dated in the week. The year
-  and the week are windows: January 1 gives 22 days again, Sunday gives the
-  remote day again, nothing carries over. `totalBonusEarned` (sum of the
-  positive bonuses) is for a future Progress tab.
+  `now` always passed in): vacation = the yearly allowance (the **"Vacation
+  days per year"** setting, `UserSettings.annualVacationDays`, 22 until changed,
+  1–60; `AppConstants.annualVacationDays` is only the default) a calendar year
+  minus the vacation logs dated that year (a bank-paid vacation is paid from the
+  bank and does **not** use one of the days); a new allowance applies to the
+  current year at once (left = new − taken, never below 0); remote = the weekly
+  allowance (the **"Remote days per week"** setting,
+  `UserSettings.remoteDaysPerWeek`, 1 until changed, 0–7; 0 = no remote days,
+  the comet sits at the end) a week (Sunday–Saturday) minus the remote logs
+  dated in the week. Nothing stops the user from logging more remote days than
+  the allowance; it only moves the counter. The year and the week are windows:
+  January 1 gives the vacation days again, Sunday gives the remote days again,
+  nothing carries over. (22 and 1 below are the defaults.) `totalBonusEarned`
+  (sum of the positive bonuses) is for a future Progress tab.
 - Manual logs are made in the calendar's **add/edit popup** (`LogEditorPopup`)
   and built with `LogEntry.manual`. Normal entries need both times (leave after
   enter) and get a computed bonus. A day that already has a log can't get
@@ -204,8 +220,8 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   lives in the idle state and the next Start Shift uses it; ending a shift and
   coming back to the app (`ClockStarted` on resume) keep it. Switching it while
   an alarm rings silences that ring and the sign goes back to "End shift". It is
-  not saved across a restart of the app while idle (a settings column would do
-  it).
+  remembered across restarts: see **Alarm sound** under Settings (the button and
+  the Settings switch are the same setting).
 - **Running-shift screen (`ShiftPanel`, Figma `36:4521`, `90:777`, `94:2730`):**
   everything around the landed UFO, picked by `shiftPanelMode(ClockActive)`;
   it appears only once the UFO has landed (`ShiftTimeline.panelFade`), fades
@@ -294,10 +310,11 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
 - **Night:** three bodies on vector orbits (`orbit_paths.dart`): Vacation
   (comet), Remote (comet) and Bonus (moon). Solid line behind a body, dashed
   ahead. Tap a body (≥48 px target) to select it: selection ring and its text
-  (there is no Convert: vacation days are fixed). The text (`NightReadout`,
+  (there is no Convert: the yearly vacation days are a setting). The text (`NightReadout`,
   Figma "Home – Night") is plain Iceland 32, no card, one block per body at its
   own spot, cross-fading on selection, with the number in the cat colour:
-  "Vacation days: 14/22" and "Remote: 1/1 left this week" (both left/total),
+  "Vacation days: 14/22" and "Remote: 1/1 left this week" (both left/total of
+  the user's allowances),
   "Bonus earned: 2 hours 3 minutes" (both lines Iceland 32; the **time-bank balance**, minus sign when
   overdrawn; not `totalBonusEarned`). Wording lives in `night_readout_text.dart`.
   Track math is pure Dart in
@@ -317,10 +334,124 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
 - Tests: the repeating ring ticker means `pumpAndSettle` never settles on
   `HomeScreen`; pump by duration instead.
 
+### Settings (`features/settings/`)
+Figma "Settings screen mock" (node `118:646`, 369 × 755): a white back chevron and
+title, then four **sections**, each a heading and a list of cards. In the mock
+only the section names and the card styling are real; its card text and
+squiggle icon are placeholders, so each card keeps its own label and icon.
+Everything is laid out in the mock's design px (`AppDimensions.setting*`, frame
+`settingsDesignWidth`) and scaled by the screen's width (`s = width / 369`; the
+widgets take a `scale`).
+- **Sections** (`SettingsScreen._section`, heading `SettingsSectionHeader`:
+  "> name" in Iceland 24 `AppColors.settingSection`, with the fading line under
+  it: a 1 px gradient drawn in code, white (`AppColors.settingSectionLine`) to
+  fully clear, **not an image**. The name's text sits in an `OverflowBox`:
+  Iceland's line is taller than the 21 px band, and a `Text` in a box shorter
+  than its line clips itself):
+  `> ui` (accent colour, clock format, theme), `> shift timer` (time delay, alarm
+  sound), `> work rules` (adjust bonus balance, vacation days, remote days) and
+  `> other` (fix delayed alerts: asks for notifications, exact alarms and
+  **exempting the app from battery optimisation** (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`,
+  the usual cause of late alerts), and always answers with a snackbar, because
+  when all is already granted the system shows nothing; then the red **Delete all Logs** button, which
+  is a card-sized item of the list, not pinned any more). A new setting goes
+  under the section it belongs to; a new section is another `_section` call.
+- **No bottom nav bar.** `SettingsScreen(onBack:, alarmSoundEnabled:,
+  onAlarmSoundChanged:)` is all it takes (the last two come from `AppShell`, see
+  **Alarm sound** below). It is a flag in `AppShell`, not a route, so `AppShell` wraps it in a `PopScope`: the system
+  back gesture closes Settings instead of leaving the app.
+- **Header** (`_SettingsHeader`): a plain white **"<" typed as text** (Iceland 40,
+  same style as the title; not an image and not the glass button, so
+  `GlassIcon.back` is unused for now), lifted `_arrowLift` (4.6 px) because
+  Iceland draws "<" low, so it reads as one line with the title; its tap area is
+  ≥ 48 dp. The title
+  "Settings" in **white** Iceland 40 (`AppTextStyles.settingsTitle`; it is not
+  in the accent colour). The first heading starts at y = 85.
+- **Cards** (`SettingsRow`): 300 × 64, `AppColors.settingCard` (#161616),
+  radius 10, no border; the icon in a 51 × 45 box (`calendarBackground`,
+  radius 10) in the accent colour; the name in Iceland 20 white (two lines at
+  most); values at the right in the accent (Iceland 20; not in the mock). 11
+  between cards, 18 between sections. The headings start at x = 16 (the mock's 25
+  / 18 / 16 / 16 was uneven) and share the cards' right edge. Add a setting by adding a `SettingsRow`.
+- **Theme** (third card of `> ui`; not in the Figma mock): a **dropdown**,
+  `SettingsDropdownRow<T>` (`settings_dropdown_row.dart`, a `SettingsRow` whose
+  right side is the current choice and an arrow, opening a `PopupMenuButton`
+  under it: tapping the card or the choice both open it; the menu is a
+  `calendarBackground` card with an accent hairline, the current choice in the
+  accent). Options **Light**, **Dark**. It is a normal setting of the settings
+  row: `AppThemeMode` (`domain/entities/app_theme_mode.dart`, `dark` default,
+  anything unknown reads as dark) in `UserSettings.themeMode` /
+  `SettingsLoaded.themeMode`, event `ThemeModeChanged`, column
+  `UserSettings.theme_mode` (schema v5, in `_v5SettingsColumns`), written with
+  the whole row like the rest. **Light applies to the Calendar and Settings
+  only** (home scene unchanged): `AppShell._Themed` wraps them in `ScreenTheme`
+  (`common_widgets/screen_theme.dart`), which gives the subtree a light Material
+  theme plus `AppPalette.light` (`core/constants/app_palette.dart`, a
+  `ThemeExtension`: white screen, black text). Those screens read colours with
+  `AppPalette.of(context)` (dark = the old `AppColors`, so Dark is unchanged);
+  the calendar uses the light cat art (`CatAssets.themed`). The old Logs screen,
+  nav bar and the old alarm-ringing screen were deleted (`LogsBloc` stays: Settings'
+  delete-all uses it).
+- **Alarm sound** (card after "Pick time delay", a `Switch` on the right; tapping
+  anywhere on the card flips it): the **same setting as the home scene's Alarm
+  button**, remembered across restarts. It lives in its own column,
+  `UserSettings.alarm_sound_enabled` (schema v5, default off), read and written
+  with `UserSettingsRepository.getAlarmSoundEnabled` / `setAlarmSoundEnabled`
+  and **deliberately not in `UserSettings` / `UserSettingsDto`**: `SettingsBloc`
+  writes the whole row from what it loaded, so a copy there would be put back
+  (stale) by the next change of any other setting. `ClockBloc` owns it: both the
+  button and the switch send `AlarmToggled`, whose handler writes the column and
+  the running shift's flag and reschedules the notifications. The app opens on
+  the saved value (`ClockStarted` with no shift, `_savedAlarmSound`: unreadable
+  = off). `AppShell` hands the switch its value (from `ClockBloc`) and its
+  callback, because `features/settings` may not import the clock's bloc.
+- **Adjust bonus balance** (first card of `> work rules`, above "Vacation days
+  per year"): the card shows **no value** on the right. Tapping it first opens a
+  warning dialog ("Changing this will change your current balance. Are you sure
+  you want to continue?", Cancel / Continue); only Continue opens the dialog
+  below (`SettingsScreen._adjustBonusBalance`, which opens the editor after the
+  warning has closed; nothing happens while the balance is still being read).
+  The dialog sets the
+  balance the user WANTS, not a change (`AdjustBankUseCase`): a Bonus /
+  Overdrawn switch plus Hours and Minutes boxes (digits only, prefilled from the
+  balance; minutes may pass 59, "2 h 90 min" is 3 h 30 min; an empty box is 0),
+  with a live preview of the new balance and "Now: …" under it. Set with nothing
+  changed writes nothing (the use case sees a zero difference). `BankBalanceCubit`
+  (`settings/bloc/`) holds the balance and calls the use case; `AppShell` creates
+  it around the Settings screen (`main.dart` provides `AdjustBankUseCase`;
+  **`lazy: false`**: no widget looks it up until the row is tapped, and a lazy
+  cubit would still be reading the balance on that first tap), so
+  the dialog is handed the cubit by the screen: a dialog is a sibling route of
+  `AppShell` and cannot read it from its own context. The home scene reads the
+  bank again every time it opens, so the Night moon is right when Settings
+  closes.
+- **Vacation days per year** and **Remote days per week** (the other two cards
+  of `> work rules`, after "Adjust bonus balance"; the right-hand side reads
+  "22 days", "1 day"): both dialogs are one `DayCountEditor`
+  (`day_count_editor.dart`: a − / + pair and a slider, an optional note line
+  under it) with other limits: `AppConstants.minAnnualVacationDays` (1) to
+  `maxAnnualVacationDays` (60), and `minRemoteDaysPerWeek` (0) to
+  `maxRemoteDaysPerWeek` (7). Set sends `VacationDaysChanged` /
+  `RemoteDaysChanged` to `SettingsBloc`, which clamps and saves. The bloc writes
+  the WHOLE settings row through one `_save`, so a new setting must be added
+  there and to `SettingsLoaded`, or the next change of another setting would
+  reset it. `NightStatsCubit` reads both numbers (`GetDayAllowancesUseCase`) on
+  every refresh, so the Night text is right the next time the scene moves to
+  Night.
+- **Dialogs** (accent colour, alarm delay, vacation days, remote days, bonus balance, delete all logs) all use
+  `SettingsDialog`: the popup's card (`calendarBackground`, accent hairline,
+  title with a short accent underline), a grey Cancel and a confirm button in the
+  accent (`negative` for delete). Its label turns dark on a pale accent.
+- The accent picker's built-in hex label is switched off (`labelTypes: []`) and
+  the hex code is plain text: `flutter_colorpicker` is built on
+  `package:flutter/material.dart`, whose dropdown cannot find its `Material`
+  under `material_ui` (it throws in debug builds).
+
 ### Alerts
 Alarm sound and notifications are decoupled:
-- The **alarm toggle** (the Alarm button of the home scene's top bar) controls
-  only the loud hardware alarm (`alarm` package).
+- The **alarm toggle** (the Alarm button of the home scene's top bar, and the
+  "Alarm sound" switch in Settings) controls only the loud hardware alarm
+  (`alarm` package).
 - Notifications (`flutter_local_notifications`) are **always** scheduled and
   wake the screen. Toggle on → paired with the alarm; off → a silent
   notification.
@@ -338,26 +469,27 @@ Alarm sound and notifications are decoupled:
 - `LogEntry`: date, bonus time, clock in/out, `userEdited`, `onlineWork`,
   `vacation`.
 - `ClockOutResult`: the ended session and whether it was `saved` (false inside the grace period).
-- `UserSettings`: accent color, clock format (12/24h), `alarmDelayMinutes`.
+- `UserSettings`: accent color, clock format (12/24h), `alarmDelayMinutes`,
+  `annualVacationDays`, `remoteDaysPerWeek`, `themeMode` (`AppThemeMode`).
 
 ## TODO / known gaps
 - **Theming:** only the dark cat set is used. Light variants exist in
   `assets/cats/` (`*_cat.svg`); switch in `CatAssets._variant` when light mode
-  is added.
+  is added. The **Theme** setting (Light / Dark) is saved but not applied yet
+  (phase 2): the app has no light colours, the `AppColors` are all dark and
+  `main.dart` is `ColorScheme.dark`.
 - **Calendar:** the header's collapse chevron and "more options" button do
   nothing yet. Tapping a grayed-out day from an adjacent month selects it but
   can't scroll the agenda to it (it isn't in the shown month).
-- **Redesign:** bring Logs and Settings screens to the new Figma style; add the
-  new nav bar (`AppNavBar` is still used by Logs and Settings).
+- **Redesign:** bring the Logs screen to the new Figma style; add the new nav
+  bar (`AppNavBar` is still used by Logs only; Settings no longer has one).
 - **Home scene:** `AlarmToggle` in `common_widgets` is unused now that the Alarm
   button of the top bar is the toggle. `AlarmRingingScreen` is unused and can
-  go. The alarm setting is not saved while no shift runs, so after the app is
-  closed and opened again it is off (a settings column would fix that).
-- **Adjust the bank:** `AdjustBankUseCase` exists but no screen uses it yet
-  (planned: a Settings row that asks for the balance you want).
+  go.
 - **Vacation cat is a placeholder** (`assets/cats/vacation_cat*.svg`) — replace
   with the real light and dark art.
-- **Time bank balance** is shown on the Night moon and in the calendar.
+- **Time bank balance** is shown on the Night moon and in the calendar, and can
+  be set from Settings.
 - **Hours totals:** `LogsBloc` sums hours from clock times, so a remote day
   counts as its 8h but a vacation day counts as 0h. Undecided: whether
   vacation should count toward the weekly/monthly totals.

@@ -87,7 +87,7 @@ void main() {
         NightTrackValues.fromStats(NightStatsState(
           bank: bank,
           vacation: vacationStatus(takenDays: taken),
-          remote: RemoteStatus(available: remoteAvailable),
+          remote: RemoteStatus(daysAvailable: 1, daysLeft: remoteAvailable ? 1 : 0),
         ));
 
     test('always give valid positions', () {

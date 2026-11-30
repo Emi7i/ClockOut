@@ -19,17 +19,20 @@ class LogEventRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final clockedIn = log.clockedInTime;
     final clockedOut = log.clockedOutTime;
+    final palette = AppPalette.of(context);
+    final detail =
+        AppTextStyles.agendaEventDetail.copyWith(color: palette.detail);
 
     return Container(
       height: 94,
-      color: AppColors.agendaRow,
+      color: palette.row,
       padding: const EdgeInsets.only(left: 15, right: 6),
       child: Row(
         children: [
           BankRing(
             active: log.usedBank,
             child: SvgPicture.asset(
-              CatAssets.forLog(log),
+              CatAssets.themed(CatAssets.forLog(log), light: palette.isLight),
               width: _avatarSize,
               height: _avatarSize,
             ),
@@ -42,20 +45,16 @@ class LogEventRow extends StatelessWidget {
               children: [
                 _Title(log: log),
                 const SizedBox(height: 6),
-                if (log.usedBank)
-                  const Text(
-                    'Used time from bank',
-                    style: AppTextStyles.agendaEventDetail,
-                  ),
+                if (log.usedBank) Text('Used time from bank', style: detail),
                 if (clockedIn != null)
                   Text(
                     'Clocked in at ${DateFormatter.compactTime(clockedIn)}',
-                    style: AppTextStyles.agendaEventDetail,
+                    style: detail,
                   ),
                 if (clockedOut != null)
                   Text(
                     'Clocked out at ${DateFormatter.compactTime(clockedOut)}',
-                    style: AppTextStyles.agendaEventDetail,
+                    style: detail,
                   ),
               ],
             ),
@@ -67,8 +66,8 @@ class LogEventRow extends StatelessWidget {
                 'assets/icons/edit.svg',
                 width: 24,
                 height: 24,
-                colorFilter: const ColorFilter.mode(
-                  AppColors.textPrimary,
+                colorFilter: ColorFilter.mode(
+                  palette.text,
                   BlendMode.srcIn,
                 ),
               ),
@@ -86,21 +85,22 @@ class _Title extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final amount = DateFormatter.bonusDuration(log.bonusTime);
+    final title = AppTextStyles.agendaEventTitle
+        .copyWith(color: AppPalette.of(context).text);
 
     switch (log.type) {
       case LogType.vacation:
-        return const Text('Vacation', style: AppTextStyles.agendaEventTitle);
+        return Text('Vacation', style: title);
       case LogType.remote:
-        return const Text('Remote work', style: AppTextStyles.agendaEventTitle);
+        return Text('Remote work', style: title);
       case LogType.normal:
         break;
     }
 
     return switch (log.status) {
-      LogStatus.onTime =>
-        const Text('Just in time', style: AppTextStyles.agendaEventTitle),
+      LogStatus.onTime => Text('Just in time', style: title),
       LogStatus.early => Text.rich(TextSpan(
-          style: AppTextStyles.agendaEventTitle,
+          style: title,
           children: [
             const TextSpan(text: 'Bonus '),
             TextSpan(
@@ -110,7 +110,7 @@ class _Title extends StatelessWidget {
           ],
         )),
       LogStatus.late => Text.rich(TextSpan(
-          style: AppTextStyles.agendaEventTitle,
+          style: title,
           children: [
             const TextSpan(text: 'Left early '),
             TextSpan(

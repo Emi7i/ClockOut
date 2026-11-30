@@ -47,8 +47,8 @@ class CalendarHeader extends StatelessWidget {
                 'assets/icons/more_options.svg',
                 width: 24,
                 height: 24,
-                colorFilter: const ColorFilter.mode(
-                  AppColors.calendarText,
+                colorFilter: ColorFilter.mode(
+                  AppPalette.of(context).textSoft,
                   BlendMode.srcIn,
                 ),
               ),

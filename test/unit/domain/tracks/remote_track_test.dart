@@ -27,6 +27,35 @@ void main() {
     expect(s.progress, 1);
   });
 
+  test('several remote days a week: the comet moves as they are used', () {
+    final week = [DateTime(2026, 11, 23), DateTime(2026, 11, 24)];
+    final s = remoteStatus(
+        remoteDays: week, now: DateTime(2026, 11, 25), weeklyDays: 4);
+    expect(s.daysAvailable, 4);
+    expect(s.daysLeft, 2);
+    expect(s.available, isTrue);
+    expect(s.progress, 0.5);
+  });
+
+  test('more taken than allowed: none left, never negative', () {
+    final s = remoteStatus(
+      remoteDays: [DateTime(2026, 11, 22), DateTime(2026, 11, 23)],
+      now: DateTime(2026, 11, 24),
+      weeklyDays: 1,
+    );
+    expect(s.daysLeft, 0);
+    expect(s.progress, 1);
+  });
+
+  test('no remote days a week: none available, the comet at the end', () {
+    final s = remoteStatus(
+        remoteDays: const [], now: DateTime(2026, 11, 24), weeklyDays: 0);
+    expect(s.daysAvailable, 0);
+    expect(s.daysLeft, 0);
+    expect(s.available, isFalse);
+    expect(s.progress, 1);
+  });
+
   test('a remote day later in the same week counts too', () {
     final s = remoteStatus(
       remoteDays: [DateTime(2026, 11, 27)],

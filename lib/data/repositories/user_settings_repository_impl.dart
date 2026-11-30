@@ -28,4 +28,11 @@ class UserSettingsRepositoryImpl implements UserSettingsRepository {
     final dto = SettingsMapper.toDto(settings, id: currentDto?.id ?? 1);
     await _dbManager.updateSettings(dto);
   }
+
+  @override
+  Future<bool> getAlarmSoundEnabled() => _dbManager.getAlarmSoundEnabled();
+
+  @override
+  Future<void> setAlarmSoundEnabled(bool enabled) =>
+      _dbManager.setAlarmSoundEnabled(enabled);
 }

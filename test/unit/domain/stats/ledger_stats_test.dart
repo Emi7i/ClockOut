@@ -33,6 +33,25 @@ void main() {
       expect(s.daysLeft, 22);
     });
 
+    test('the yearly allowance is the one given (a setting)', () {
+      final logs = [
+        _vacation(DateTime(2026, 3, 2)),
+        _vacation(DateTime(2026, 3, 3)),
+      ];
+      final now = DateTime(2026, 6, 1);
+
+      final more = vacationStatusOf(logs, now: now, annualDays: 30);
+      expect(more.daysAvailable, 30);
+      expect(more.daysLeft, 28);
+      expect(more.progress, closeTo(2 / 30, 1e-9));
+
+      // Fewer days than were already taken: none left, never below zero.
+      final fewer = vacationStatusOf(logs, now: now, annualDays: 1);
+      expect(fewer.daysAvailable, 1);
+      expect(fewer.daysLeft, 0);
+      expect(fewer.progress, 1);
+    });
+
     test('taken = the vacation logs dated in the year', () {
       final logs = [
         _vacation(DateTime(2026, 3, 2)),
@@ -90,6 +109,29 @@ void main() {
     test('no remote day logged this week: available', () {
       expect(remoteStatusOf(const [], now: DateTime(2026, 11, 24)).available,
           isTrue);
+    });
+
+    test('the weekly allowance is the one given (a setting)', () {
+      final logs = [
+        _remote(DateTime(2026, 11, 23)),
+        _remote(DateTime(2026, 11, 25)),
+        _remote(DateTime(2026, 11, 15)), // last week: not counted
+      ];
+      final now = DateTime(2026, 11, 26);
+
+      final three = remoteStatusOf(logs, now: now, weeklyDays: 3);
+      expect(three.daysAvailable, 3);
+      expect(three.daysLeft, 1);
+      expect(three.progress, closeTo(2 / 3, 1e-9));
+
+      // Fewer allowed than taken: none left, never below zero.
+      final one = remoteStatusOf(logs, now: now, weeklyDays: 1);
+      expect(one.daysLeft, 0);
+
+      // Next Sunday gives every day back.
+      final nextWeek =
+          remoteStatusOf(logs, now: DateTime(2026, 11, 29), weeklyDays: 3);
+      expect(nextWeek.daysLeft, 3);
     });
 
     test('a remote day in the week uses it up', () {

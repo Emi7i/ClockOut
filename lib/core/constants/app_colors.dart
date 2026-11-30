@@ -119,6 +119,18 @@ abstract final class AppColors {
   /// The icon on the unlit glass.
   static const Color glassIconOff = Color(0xFF8A949E);
 
+  // ── Settings (Figma "Settings screen mock") ───────────────
+  /// A setting card. The icon box inside it and the screen behind it are
+  /// [calendarBackground].
+  static const Color settingCard = Color(0xFF161616);
+
+  /// The "> ui" / "> shift timer" section headings.
+  static const Color settingSection = Color(0xFFC2C2C2);
+
+  /// The line under a section heading, where it starts: white (it fades to
+  /// nothing to the right).
+  static const Color settingSectionLine = Color(0xFFFFFFFF);
+
   // ── Add log popup (redesign) ──────────────────────────────
   /// Input fields and the slider track
   static const Color popupField = Color(0xFF3B3B3B);

@@ -74,4 +74,44 @@ void main() {
       expect(DurationFormatter.nextAlarm(const Duration(seconds: -3)), '0sec');
     });
   });
+
+  group('DurationFormatter.balance', () {
+    test('hours and minutes, singular and plural', () {
+      expect(DurationFormatter.balance(const Duration(hours: 2, minutes: 3)),
+          '2 hours 3 minutes');
+      expect(DurationFormatter.balance(const Duration(hours: 1, minutes: 1)),
+          '1 hour 1 minute');
+      expect(DurationFormatter.balance(const Duration(hours: 1)), '1 hour');
+      expect(DurationFormatter.balance(const Duration(minutes: 45)),
+          '45 minutes');
+    });
+
+    test('nothing, even for a few seconds either side of zero', () {
+      expect(DurationFormatter.balance(Duration.zero), '0 minutes');
+      expect(DurationFormatter.balance(const Duration(seconds: -30)),
+          '0 minutes');
+    });
+
+    test('an overdrawn bank gets a real minus sign (U+2212)', () {
+      expect(DurationFormatter.balance(const Duration(minutes: -90)),
+          '−1 hour 30 minutes');
+    });
+  });
+
+  group('DurationFormatter.balanceShort', () {
+    test('compact hours and minutes', () {
+      expect(DurationFormatter.balanceShort(const Duration(hours: 2, minutes: 3)),
+          '2h 3m');
+      expect(DurationFormatter.balanceShort(const Duration(hours: 1)), '1h');
+      expect(DurationFormatter.balanceShort(const Duration(minutes: 45)), '45m');
+      expect(DurationFormatter.balanceShort(Duration.zero), '0m');
+    });
+
+    test('overdrawn', () {
+      expect(DurationFormatter.balanceShort(const Duration(minutes: -90)),
+          '−1h 30m');
+      expect(DurationFormatter.balanceShort(const Duration(hours: -123, minutes: -45)),
+          '−123h 45m');
+    });
+  });
 }

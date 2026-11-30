@@ -44,6 +44,11 @@ void main() {
           is12HourFormat: false,
           alarmDelayMinutes: 30,
         ));
+    // The saved alarm sound (off until the user turns it on).
+    when(() => mockSettingsRepository.getAlarmSoundEnabled())
+        .thenAnswer((_) async => false);
+    when(() => mockSettingsRepository.setAlarmSoundEnabled(any()))
+        .thenAnswer((_) async {});
     when(() => mockNotificationService.scheduleShiftEndNotification(
           scheduledDate: any(named: 'scheduledDate'),
           delayMinutes:  any(named: 'delayMinutes'),
@@ -56,6 +61,8 @@ void main() {
           notificationId: any(named: 'notificationId'),
         )).thenAnswer((_) async => {});
     when(() => mockNotificationService.cancelAllShiftNotifications())
+        .thenAnswer((_) async => {});
+    when(() => mockNotificationService.cancelNotification(any()))
         .thenAnswer((_) async => {});
     when(() => mockNotificationService.alertFiredStream)
         .thenAnswer((_) => const Stream.empty());
@@ -87,6 +94,83 @@ void main() {
         isA<ClockIdle>(),
       ],
     );
+
+    group('the saved alarm sound', () {
+      ClockBloc build() => ClockBloc(
+            clockIn: mockClockIn,
+            clockOut: mockClockOut,
+            repository: mockRepository,
+            settingsRepository: mockSettingsRepository,
+            notificationService: mockNotificationService,
+          );
+
+      blocTest<ClockBloc, ClockState>(
+        'is what the app opens on when no shift runs',
+        build: () {
+          when(() => mockRepository.getActiveSession())
+              .thenAnswer((_) async => null);
+          when(() => mockSettingsRepository.getAlarmSoundEnabled())
+              .thenAnswer((_) async => true);
+          return build();
+        },
+        act: (bloc) => bloc.add(const ClockStarted()),
+        expect: () => [
+          isA<ClockIdle>().having((s) => s.alarmEnabled, 'alarmEnabled', true),
+        ],
+      );
+
+      blocTest<ClockBloc, ClockState>(
+        'that cannot be read is off, not an error',
+        build: () {
+          when(() => mockRepository.getActiveSession())
+              .thenAnswer((_) async => null);
+          when(() => mockSettingsRepository.getAlarmSoundEnabled())
+              .thenThrow(Exception('no such column'));
+          return build();
+        },
+        act: (bloc) => bloc.add(const ClockStarted()),
+        expect: () => [
+          isA<ClockIdle>().having((s) => s.alarmEnabled, 'alarmEnabled', false),
+        ],
+      );
+
+      blocTest<ClockBloc, ClockState>(
+        'is written when the alarm is switched with no shift running',
+        build: () {
+          when(() => mockRepository.setAlarmSound(
+              enabled: any(named: 'enabled'))).thenAnswer((_) async {});
+          return build();
+        },
+        seed: () => ClockIdle(currentTime: DateTime.now()),
+        act: (bloc) => bloc.add(const AlarmToggled(enabled: true)),
+        verify: (_) => verify(
+                () => mockSettingsRepository.setAlarmSoundEnabled(true))
+            .called(1),
+      );
+
+      blocTest<ClockBloc, ClockState>(
+        'is written when the alarm is switched during a shift too',
+        build: () {
+          when(() => mockRepository.setAlarmSound(
+              enabled: any(named: 'enabled'))).thenAnswer((_) async {});
+          when(() => mockRepository.getActiveSession())
+              .thenAnswer((_) async => tActiveSession);
+          return build();
+        },
+        seed: () => ClockActive(
+          currentTime: DateTime.now(),
+          clockedInAt: tActiveSession.clockedInAt,
+          remaining: const Duration(hours: 7),
+          alarmEnabled: true,
+        ),
+        act: (bloc) => bloc.add(const AlarmToggled(enabled: false)),
+        verify: (_) {
+          verify(() => mockSettingsRepository.setAlarmSoundEnabled(false))
+              .called(1);
+          verify(() => mockRepository.setAlarmSound(enabled: false)).called(1);
+        },
+      );
+    });
 
     blocTest<ClockBloc, ClockState>(
       'emits [ClockActive] when ClockStarted finds active session',

@@ -13,8 +13,10 @@ import 'data/services/notification_service_impl.dart';
 import 'domain/repositories/active_session_repository.dart';
 import 'domain/repositories/log_repository.dart';
 import 'domain/repositories/user_settings_repository.dart';
+import 'domain/use_cases/adjust_bank_use_case.dart';
 import 'domain/use_cases/clock_in_use_case.dart';
 import 'domain/use_cases/clock_out_use_case.dart';
+import 'domain/use_cases/get_day_allowances_use_case.dart';
 import 'domain/use_cases/get_logs_use_case.dart';
 import 'domain/use_cases/get_starting_balance_use_case.dart';
 import 'features/clock/bloc/clock_bloc.dart';
@@ -61,6 +63,8 @@ void main() async {
   final clockOut = ClockOutUseCase(activeSessionRepo);
   final getLogs = GetLogsUseCase(logRepo);
   final getStartingBalance = GetStartingBalanceUseCase(bankRepo);
+  final getDayAllowances = GetDayAllowancesUseCase(settingsRepo);
+  final adjustBank = AdjustBankUseCase(logRepo, bankRepo);
 
   runApp(
     ClockApp(
@@ -68,6 +72,8 @@ void main() async {
       clockOut: clockOut,
       getLogs: getLogs,
       getStartingBalance: getStartingBalance,
+      getDayAllowances: getDayAllowances,
+      adjustBank: adjustBank,
       activeSessionRepo: activeSessionRepo,
       logRepo: logRepo,
       settingsRepo: settingsRepo,
@@ -99,6 +105,8 @@ class ClockApp extends StatelessWidget {
   final ClockOutUseCase clockOut;
   final GetLogsUseCase getLogs;
   final GetStartingBalanceUseCase getStartingBalance;
+  final GetDayAllowancesUseCase getDayAllowances;
+  final AdjustBankUseCase adjustBank;
   final ActiveSessionRepository activeSessionRepo;
   final LogRepository logRepo;
   final UserSettingsRepository settingsRepo;
@@ -110,6 +118,8 @@ class ClockApp extends StatelessWidget {
     required this.clockOut,
     required this.getLogs,
     required this.getStartingBalance,
+    required this.getDayAllowances,
+    required this.adjustBank,
     required this.activeSessionRepo,
     required this.logRepo,
     required this.settingsRepo,
@@ -122,6 +132,7 @@ class ClockApp extends StatelessWidget {
       providers: [
         RepositoryProvider.value(value: getLogs),
         RepositoryProvider.value(value: getStartingBalance),
+        RepositoryProvider.value(value: adjustBank),
         RepositoryProvider<LogRepository>.value(value: logRepo),
         BlocProvider(
           create: (_) => ClockBloc(
@@ -136,6 +147,7 @@ class ClockApp extends StatelessWidget {
           create: (_) => NightStatsCubit(
             getLogs: getLogs,
             getStartingBalance: getStartingBalance,
+            getDayAllowances: getDayAllowances,
           )..refresh(),
         ),
         BlocProvider(

@@ -39,6 +39,14 @@ class DatabaseHelper {
   static const String colClockFormat = 'clock_format';
   static const String colTimeDelay = 'time_delay';
   static const String colRecentColors = 'recent_colors';
+  static const String colAnnualVacationDays = 'annual_vacation_days';
+  static const String colRemoteDaysPerWeek = 'remote_days_per_week';
+  // Whether the Alarm button / the "Alarm sound" switch is on. Deliberately not
+  // part of UserSettingsDto: the whole-row settings write never touches it
+  // (see DatabaseManager.setAlarmSoundEnabled).
+  static const String colAlarmSoundEnabled = 'alarm_sound_enabled';
+  // The "Theme" the user picked: 'dark' (default) or 'light'.
+  static const String colThemeMode = 'theme_mode';
 
   // Column Names - ActiveSession
   static const String colSessionClockedInTime = 'clocked_in_time';
@@ -109,7 +117,11 @@ class DatabaseHelper {
         $colAccentColor TEXT,
         $colClockFormat TEXT,
         $colTimeDelay INTEGER DEFAULT (30) NOT NULL,
-        $colRecentColors TEXT
+        $colRecentColors TEXT,
+        $colAnnualVacationDays INTEGER DEFAULT (${AppConstants.annualVacationDays}) NOT NULL,
+        $colRemoteDaysPerWeek INTEGER DEFAULT (${AppConstants.remoteDaysPerWeek}) NOT NULL,
+        $colAlarmSoundEnabled INTEGER DEFAULT (0) NOT NULL,
+        $colThemeMode TEXT DEFAULT ('dark') NOT NULL
       )
     ''');
 
@@ -150,12 +162,47 @@ class DatabaseHelper {
       // so its total is unchanged.
       await _ensureTimeBank(db);
     }
+    if (oldVersion < 5) {
+      // The yearly vacation allowance, the weekly remote days, the alarm sound
+      // and the theme became settings. Existing rows get the old fixed values
+      // (the alarm starts off, as the Alarm button always did; the theme is
+      // dark, the only look there was), so nothing the user sees changes.
+      await _addV5SettingsColumns(db);
+    }
   }
 
-  /// Runs every time the database is opened. A safety net: a database that
-  /// reports version 4 but never got the TimeBank table (an unreleased build)
-  /// gets it here instead of failing on the first read.
-  Future<void> _onOpen(Database db) => _ensureTimeBank(db);
+  /// The four UserSettings columns schema v5 added, with their defaults.
+  static final Map<String, String> _v5SettingsColumns = {
+    colAnnualVacationDays:
+        'INTEGER DEFAULT (${AppConstants.annualVacationDays}) NOT NULL',
+    colRemoteDaysPerWeek:
+        'INTEGER DEFAULT (${AppConstants.remoteDaysPerWeek}) NOT NULL',
+    colAlarmSoundEnabled: 'INTEGER DEFAULT (0) NOT NULL',
+    colThemeMode: "TEXT DEFAULT ('dark') NOT NULL",
+  };
+
+  /// Adds every v5 settings column the table does not have yet. Safe to run on
+  /// a table that has all of them.
+  Future<void> _addV5SettingsColumns(Database db) async {
+    final existing = (await db.rawQuery('PRAGMA table_info($tableSettings)'))
+        .map((row) => row['name'] as String)
+        .toSet();
+    for (final column in _v5SettingsColumns.entries) {
+      if (!existing.contains(column.key)) {
+        await db.execute(
+            'ALTER TABLE $tableSettings ADD COLUMN ${column.key} ${column.value}');
+      }
+    }
+  }
+
+  /// Runs every time the database is opened. A safety net for unreleased
+  /// builds: a database that reports version 4 but never got the TimeBank
+  /// table, or version 5 from before a v5 settings column was added, gets what
+  /// is missing here instead of failing on the first read or write.
+  Future<void> _onOpen(Database db) async {
+    await _ensureTimeBank(db);
+    await _addV5SettingsColumns(db);
+  }
 
   /// Creates the one-row TimeBank table (starting balance 0) if it is missing.
   Future<void> _ensureTimeBank(Database db) async {

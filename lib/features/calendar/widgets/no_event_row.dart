@@ -6,12 +6,17 @@ class NoEventRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+
     return Container(
       height: 49,
-      color: AppColors.agendaRow,
+      color: palette.row,
       padding: const EdgeInsets.symmetric(horizontal: 15),
       alignment: Alignment.centerLeft,
-      child: const Text('No event', style: AppTextStyles.agendaEmpty),
+      child: Text(
+        'No event',
+        style: AppTextStyles.agendaEmpty.copyWith(color: palette.textSoft),
+      ),
     );
   }
 }

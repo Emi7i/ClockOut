@@ -43,6 +43,14 @@ class LogTypeSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    final palette = AppPalette.of(context);
+    // The chosen label sits on the accent thumb: on the white look it turns
+    // dark on a pale accent (the others sit on the pale track and use the
+    // normal text colour). The dark look keeps every label white, as it was.
+    final onThumb = palette.isLight &&
+            ThemeData.estimateBrightnessForColor(accent) != Brightness.light
+        ? AppColors.textPrimary
+        : palette.text;
 
     return GestureDetector(
       onHorizontalDragUpdate: (d) => _onDrag(d.localPosition.dx),
@@ -51,7 +59,7 @@ class LogTypeSlider extends StatelessWidget {
         height: height,
         padding: const EdgeInsets.all(1),
         decoration: BoxDecoration(
-          color: AppColors.popupField,
+          color: palette.field,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Stack(
@@ -87,7 +95,9 @@ class LogTypeSlider extends StatelessWidget {
                       child: Center(
                         child: Text(
                           _labels[type]!,
-                          style: AppTextStyles.popupLabel,
+                          style: AppTextStyles.popupLabel.copyWith(
+                            color: type == selected ? onThumb : palette.text,
+                          ),
                         ),
                       ),
                     ),
