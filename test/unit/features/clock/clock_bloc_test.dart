@@ -35,6 +35,9 @@ void main() {
     mockClockOut = MockClockOutUseCase();
     mockNotificationService = MockNotificationService();
 
+    // No log yet today, so Start Shift goes straight through.
+    when(() => mockRepository.logOnDay(any())).thenAnswer((_) async => null);
+
     // Default mock behaviors
     when(() => mockSettingsRepository.getSettings()).thenAnswer((_) async => const UserSettings(
           accentColorHex: 0xFF4CAF50,
@@ -102,6 +105,87 @@ void main() {
         isA<ClockActive>(),
       ],
     );
+
+    group('editing the start time', () {
+      late StreamController<int> alertFired;
+
+      ClockBloc build() => ClockBloc(
+            clockIn: mockClockIn,
+            clockOut: mockClockOut,
+            repository: mockRepository,
+            settingsRepository: mockSettingsRepository,
+            notificationService: mockNotificationService,
+          );
+
+      void shiftAlreadyOver({required bool ringing}) {
+        // 9 h in: the shift ended an hour ago.
+        final session = ActiveSession(
+          clockedInAt: DateTime.now().subtract(const Duration(hours: 9)),
+        );
+        when(() => mockRepository.getActiveSession())
+            .thenAnswer((_) async => session);
+        when(() => mockRepository.updateActiveClockInTime(any()))
+            .thenAnswer((_) async {});
+        when(() => mockNotificationService.currentlyRingingId())
+            .thenAnswer((_) async => ringing ? 3 : null);
+      }
+
+      blocTest<ClockBloc, ClockState>(
+        'stops a ringing alarm: the screen no longer says "Stop alarm"',
+        build: () {
+          shiftAlreadyOver(ringing: true);
+          return build();
+        },
+        act: (bloc) async {
+          bloc.add(const ClockStarted());
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          // Moved back to 2 h ago: 6 h of the shift are left.
+          bloc.add(ClockInTimeEdited(
+              DateTime.now().subtract(const Duration(hours: 2))));
+        },
+        expect: () => [
+          isA<ClockActive>().having((s) => s.isRinging, 'isRinging', true),
+          isA<ClockActive>()
+              .having((s) => s.isRinging, 'isRinging', false)
+              .having((s) => s.remaining > Duration.zero, 'time left', true),
+        ],
+        verify: (_) {
+          verify(() => mockNotificationService.cancelAllShiftNotifications())
+              .called(1);
+        },
+      );
+
+      blocTest<ClockBloc, ClockState>(
+        'forgets the old "next alarm" (the screen works it out again)',
+        build: () {
+          shiftAlreadyOver(ringing: false);
+          // An alarm rings, which makes the bloc work out its next repeat.
+          final fired = StreamController<int>();
+          addTearDown(fired.close);
+          when(() => mockNotificationService.alertFiredStream)
+              .thenAnswer((_) => fired.stream);
+          alertFired = fired;
+          return build();
+        },
+        act: (bloc) async {
+          bloc.add(const ClockStarted());
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          alertFired.add(NotificationService.shiftAlarmId);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          // The bloc now knows when the next alarm is: a repeat after the
+          // shift's end. Editing the start moves that end.
+          bloc.add(ClockInTimeEdited(
+              DateTime.now().subtract(const Duration(hours: 10))));
+        },
+        // [started, alarm fired, edited]: only the last matters here.
+        skip: 2,
+        expect: () => [
+          isA<ClockActive>()
+              .having((s) => s.nextAlarmIn, 'nextAlarmIn', isNull)
+              .having((s) => s.isRinging, 'isRinging', false),
+        ],
+      );
+    });
 
     blocTest<ClockBloc, ClockState>(
       'emits [ClockActive] with alarmEnabled=true when ClockInRequested succeeds and alarm is enabled',

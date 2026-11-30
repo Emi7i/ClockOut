@@ -13,6 +13,124 @@ abstract final class AppTextStyles {
   /// Display font for titles and big text (e.g. the calendar's month/year).
   static const String _titleFont = 'Iceland';
 
+  // ── Home scene (redesign) ─────────────────────────────────
+  /// "Start Shift" on the Day card.
+  static const TextStyle startShift = TextStyle(
+    fontFamily: _titleFont,
+    fontSize: 48,
+    height: 1.2,
+    letterSpacing: 0.48,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// The caption curved above the dashed ring ("Feeding cats ..."). Figma:
+  /// Iceland 16, white, no letter spacing; made 2 bigger (design px; scaled,
+  /// and sized by `ShiftCaption.fontSize`, where it is used).
+  static const TextStyle shiftCaption = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 18,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// The label on the big glass sign once a shift runs ("Stop alarm", "End
+  /// shift"). Figma: Iceland 48, tracking 0.48; its two lines of "Stop alarm"
+  /// are 45 px apart (height 0.9375), tighter than Flutter's own line height
+  /// for this font (design px; scaled where it is used).
+  static const TextStyle shiftSign = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 48,
+    height: 0.9375,
+    letterSpacing: 0.48,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// The big countdown figures ("1 hour 31 min", "30 min 15sec"): Iceland 40.
+  static const TextStyle shiftTimer = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 40,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// The small lines of the running-shift screen ("remaining", "Next alarm
+  /// in", "Shift started at …"): Iceland 16.
+  static const TextStyle shiftSmall = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 16,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// Label of the small glass buttons on the running-shift screen.
+  static const TextStyle pillLabel = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _font,
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// The time on the clock button of the top bar. Figma: Iceland 24 (design px;
+  /// scaled where it is used). The colour is the user's accent, set there.
+  static const TextStyle glassClock = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 24,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// The label beside the swipe hint's chevrons. Figma: Iceland 16, white at
+  /// 62 %, rounded to 60 % (design px; scaled where it is used).
+  static const TextStyle swipeHint = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 16,
+    color: Color(0x99FFFFFF),
+  );
+
+  /// Short label under a Night body (Vacation / Remote / Bonus).
+  static const TextStyle trackLabel = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _font,
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.4,
+    color: Color(0xCCFFFFFF),
+  );
+
+  /// The Night stat text (Figma "Home – Night"): Iceland 32, white, line
+  /// height 117.61 %. Design px, scaled where it is used. The number lines
+  /// take their own colour.
+  static const TextStyle statTitle = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 32,
+    height: 1.1761,
+    color: Color(0xFFFFFFFF),
+  );
+
+  /// Small caps title of the Night readout (the selected body's name).
+  static const TextStyle readoutTitle = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _font,
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 1.4,
+    color: Color(0xB3FFFFFF),
+  );
+
+  /// The Night readout's value, e.g. "14 of 22 left" (same face as Start Shift).
+  static const TextStyle readoutValue = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 26,
+    height: 1.2,
+    letterSpacing: 0.3,
+    color: Color(0xFFFFFFFF),
+  );
+
   // ── Calendar (redesign) ───────────────────────────────────
   /// Month and year. Iceland only ships a regular weight.
   static const TextStyle calendarTitle = TextStyle(
@@ -102,20 +220,6 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
-  // ── Remaining countdown ───────────────────────────────────
-  static const TextStyle remainingLarge = TextStyle(
-    fontFamily: _font,
-    fontSize: 30,
-    fontWeight: FontWeight.w600,
-    color: AppColors.accent,
-  );
-
-  static const TextStyle remainingSmall = TextStyle(
-    fontFamily: _font,
-    fontSize: 22,
-    color: AppColors.accent,
-  );
-
   // ── Body ──────────────────────────────────────────────────
   static const TextStyle bodyLarge = TextStyle(
     fontFamily: _font,
@@ -140,12 +244,6 @@ abstract final class AppTextStyles {
     fontFamily: _font,
     fontSize: 24,
     color: AppColors.textSecondary,
-  );
-
-  static const TextStyle alarmSubtext = TextStyle(
-    fontFamily: _font,
-    fontSize: 18,
-    color: AppColors.textMuted,
   );
 
   // ── Log list ──────────────────────────────────────────────
@@ -188,22 +286,10 @@ abstract final class AppTextStyles {
   );
 
   // ── Buttons ───────────────────────────────────────────────
-  static const TextStyle outlineButton = TextStyle(
-    fontFamily: _font,
-    fontSize: 22,
-    color: AppColors.textSecondary,
-  );
-
   static const TextStyle destructiveButton = TextStyle(
     fontFamily: _font,
     fontSize: 22,
     color: AppColors.negative,
   );
 
-  static const TextStyle chipButton = TextStyle(
-    fontFamily: _font,
-    fontSize: 18,
-    fontWeight: FontWeight.w600,
-    color: AppColors.background,
-  );
 }

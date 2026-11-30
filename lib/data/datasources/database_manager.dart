@@ -55,6 +55,28 @@ class DatabaseManager {
     );
   }
 
+  // --- Time Bank Helper Methods ---
+
+  /// The balance the bank started with, in minutes (0 when never changed).
+  Future<int> getStartingBalanceMinutes() async {
+    final db = await database;
+    final rows = await db.query(DatabaseHelper.tableTimeBank, limit: 1);
+    if (rows.isEmpty) return 0;
+    return rows.first[DatabaseHelper.colStartingBalance] as int;
+  }
+
+  Future<void> setStartingBalanceMinutes(int minutes) async {
+    final db = await database;
+    final updated = await db.update(
+      DatabaseHelper.tableTimeBank,
+      {DatabaseHelper.colStartingBalance: minutes},
+    );
+    if (updated == 0) {
+      await db.insert(DatabaseHelper.tableTimeBank,
+          {DatabaseHelper.colStartingBalance: minutes});
+    }
+  }
+
   // --- Settings Helper Methods ---
 
   Future<UserSettingsDto?> getSettings() async {

@@ -17,6 +17,7 @@ class DatabaseHelper {
   static const String tableLogs = 'Logs';
   static const String tableSettings = 'UserSettings';
   static const String tableActiveSession = 'ActiveSession';
+  static const String tableTimeBank = 'TimeBank';
 
   // Column Names - Logs
   static const String colLogId = 'log_id';
@@ -27,6 +28,10 @@ class DatabaseHelper {
   static const String colClockedOutTime = 'clocked_out_time';
   static const String colOnlineWork = 'online_work';
   static const String colVacation = 'vacation';
+
+  // Column Names - TimeBank (one row: the balance the bank started with)
+  static const String colBankId = 'bank_id';
+  static const String colStartingBalance = 'starting_balance'; // minutes
 
   // Column Names - Settings
   static const String colSettingsId = 'settings_id';
@@ -77,6 +82,7 @@ class DatabaseHelper {
       version: AppConstants.dbVersion,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
+      onOpen: _onOpen,
     );
   }
 
@@ -117,7 +123,10 @@ class DatabaseHelper {
       )
     ''');
 
-    // 4. Seed initial settings
+    // 4. TimeBank: the bank starts at zero
+    await _ensureTimeBank(db);
+
+    // 5. Seed initial settings
     await db.insert(tableSettings, {
       colAccentColor: '0xFF4CAF50', // Default green
       colClockFormat: '24h',
@@ -128,13 +137,38 @@ class DatabaseHelper {
   /// Handles database schema updates (Migrations).
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
-      await db.execute('ALTER TABLE $tableSettings ADD COLUMN $colRecentColors TEXT');
+      await db.execute(
+          'ALTER TABLE $tableSettings ADD COLUMN $colRecentColors TEXT');
     }
     if (oldVersion < 3) {
       await db.execute(
         'ALTER TABLE $tableLogs ADD COLUMN $colVacation INTEGER DEFAULT (0) NOT NULL',
       );
     }
+    if (oldVersion < 4) {
+      // Every existing log stays exactly as it is; the bank starts at zero,
+      // so its total is unchanged.
+      await _ensureTimeBank(db);
+    }
+  }
+
+  /// Runs every time the database is opened. A safety net: a database that
+  /// reports version 4 but never got the TimeBank table (an unreleased build)
+  /// gets it here instead of failing on the first read.
+  Future<void> _onOpen(Database db) => _ensureTimeBank(db);
+
+  /// Creates the one-row TimeBank table (starting balance 0) if it is missing.
+  Future<void> _ensureTimeBank(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $tableTimeBank (
+        $colBankId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        $colStartingBalance INTEGER DEFAULT (0) NOT NULL
+      )
+    ''');
+    await db.execute(
+      'INSERT INTO $tableTimeBank ($colStartingBalance) '
+      'SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM $tableTimeBank)',
+    );
   }
 
   /// Closes the database connection.

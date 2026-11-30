@@ -1,3 +1,5 @@
+import '../../core/constants/app_constants.dart';
+
 /// ─────────────────────────────────────────────────────────────
 ///  LOG ENTRY  –  Domain Entity
 ///  A summarised record shown in the Logs screen.
@@ -16,7 +18,7 @@ class LogEntry {
   final DateTime? clockedOutTime;
   final bool onlineWork;
 
-  /// A day off. Like remote work it is added manually and has no clock times.
+  /// A day off. Added manually, with no clock times.
   final bool vacation;
 
   const LogEntry({
@@ -28,13 +30,15 @@ class LogEntry {
     this.clockedOutTime,
     required this.onlineWork,
     this.vacation = false,
-  });
+  }) : assert(!(vacation && onlineWork),
+            'A day is either remote or vacation, never both');
 
   /// A log the user adds by hand (the calendar's "Add log" popup).
   ///
   /// Normal logs need [clockedIn] and [clockedOut] and get a computed bonus.
-  /// Remote and vacation logs have no clock times and no bonus; they are
-  /// stamped at the start of [day].
+  /// Remote logs are a shift of exactly [shiftDuration] with no bonus.
+  /// Vacation logs have no clock times and no bonus (unless paid from the
+  /// bank); both are stamped at the start of [day].
   ///
   /// Pass [id] to build the replacement for an existing log (editing).
   ///
@@ -68,10 +72,28 @@ class LogEntry {
       );
     }
 
+    if (type == LogType.remote) {
+      // A remote day is a regular shift of exactly [shiftDuration] with no
+      // bonus: it skips the overtime and early-leave rules, whatever times
+      // were typed in.
+      final dayStart = DateTime(day.year, day.month, day.day);
+      final start = dayStart.add(AppConstants.remoteDayStart);
+      return LogEntry(
+        id: id,
+        date: dayStart,
+        bonusTime: Duration.zero,
+        userEdited: true,
+        clockedInTime: start,
+        clockedOutTime: start.add(shiftDuration),
+        onlineWork: true,
+      );
+    }
+
     return LogEntry(
       id: id,
       date: DateTime(day.year, day.month, day.day),
-      bonusTime: type == LogType.vacation && useBank ? -shiftDuration : Duration.zero,
+      bonusTime:
+          type == LogType.vacation && useBank ? -shiftDuration : Duration.zero,
       userEdited: true,
       onlineWork: type == LogType.remote,
       vacation: type == LogType.vacation,

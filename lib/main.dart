@@ -6,6 +6,7 @@ import 'app_shell.dart';
 import 'core/constants/constants.dart';
 import 'data/datasources/database_manager.dart';
 import 'data/repositories/active_session_repository_impl.dart';
+import 'data/repositories/bank_repository_impl.dart';
 import 'data/repositories/log_repository_impl.dart';
 import 'data/repositories/user_settings_repository_impl.dart';
 import 'data/services/notification_service_impl.dart';
@@ -15,7 +16,9 @@ import 'domain/repositories/user_settings_repository.dart';
 import 'domain/use_cases/clock_in_use_case.dart';
 import 'domain/use_cases/clock_out_use_case.dart';
 import 'domain/use_cases/get_logs_use_case.dart';
+import 'domain/use_cases/get_starting_balance_use_case.dart';
 import 'features/clock/bloc/clock_bloc.dart';
+import 'features/clock/bloc/night_stats_cubit.dart';
 import 'features/logs/bloc/logs_bloc.dart';
 import 'features/settings/bloc/settings_bloc.dart';
 import 'core/services/notification_service.dart';
@@ -42,28 +45,32 @@ void main() async {
   await _requestAlertPermissions();
 
   // ── Notifications ──────────────────────────────────────
-  final notificationService = NotificationServiceImpl(alarmService: alarmService);
+  final notificationService =
+      NotificationServiceImpl(alarmService: alarmService);
   await notificationService.initialize();
 
   // ── Repositories ────────────────────────────────────────
   final dbManager = DatabaseManager();
   final activeSessionRepo = ActiveSessionRepositoryImpl(dbManager);
-  final logRepo           = LogRepositoryImpl(dbManager);
-  final settingsRepo      = UserSettingsRepositoryImpl(dbManager);
+  final logRepo = LogRepositoryImpl(dbManager);
+  final bankRepo = BankRepositoryImpl(dbManager);
+  final settingsRepo = UserSettingsRepositoryImpl(dbManager);
 
   // ── Use cases ──────────────────────────────────────────
-  final clockIn  = ClockInUseCase(activeSessionRepo);
+  final clockIn = ClockInUseCase(activeSessionRepo);
   final clockOut = ClockOutUseCase(activeSessionRepo);
-  final getLogs  = GetLogsUseCase(logRepo);
+  final getLogs = GetLogsUseCase(logRepo);
+  final getStartingBalance = GetStartingBalanceUseCase(bankRepo);
 
   runApp(
     ClockApp(
-      clockIn:            clockIn,
-      clockOut:           clockOut,
-      getLogs:            getLogs,
-      activeSessionRepo:  activeSessionRepo,
-      logRepo:            logRepo,
-      settingsRepo:       settingsRepo,
+      clockIn: clockIn,
+      clockOut: clockOut,
+      getLogs: getLogs,
+      getStartingBalance: getStartingBalance,
+      activeSessionRepo: activeSessionRepo,
+      logRepo: logRepo,
+      settingsRepo: settingsRepo,
       notificationService: notificationService,
     ),
   );
@@ -74,8 +81,8 @@ void _setupBuilders() {
   final dbManager = DatabaseManager();
 
   ActiveSessionRepository.build = () => ActiveSessionRepositoryImpl(dbManager);
-  LogRepository.build           = () => LogRepositoryImpl(dbManager);
-  UserSettingsRepository.build  = () => UserSettingsRepositoryImpl(dbManager);
+  LogRepository.build = () => LogRepositoryImpl(dbManager);
+  UserSettingsRepository.build = () => UserSettingsRepositoryImpl(dbManager);
 }
 
 /// Requests the permissions alerts need to reliably fire: notifications
@@ -88,19 +95,21 @@ Future<void> _requestAlertPermissions() async {
 }
 
 class ClockApp extends StatelessWidget {
-  final ClockInUseCase          clockIn;
-  final ClockOutUseCase         clockOut;
-  final GetLogsUseCase          getLogs;
+  final ClockInUseCase clockIn;
+  final ClockOutUseCase clockOut;
+  final GetLogsUseCase getLogs;
+  final GetStartingBalanceUseCase getStartingBalance;
   final ActiveSessionRepository activeSessionRepo;
-  final LogRepository           logRepo;
-  final UserSettingsRepository  settingsRepo;
-  final NotificationService     notificationService;
+  final LogRepository logRepo;
+  final UserSettingsRepository settingsRepo;
+  final NotificationService notificationService;
 
   const ClockApp({
     super.key,
     required this.clockIn,
     required this.clockOut,
     required this.getLogs,
+    required this.getStartingBalance,
     required this.activeSessionRepo,
     required this.logRepo,
     required this.settingsRepo,
@@ -112,19 +121,26 @@ class ClockApp extends StatelessWidget {
     return MultiBlocProvider(
       providers: [
         RepositoryProvider.value(value: getLogs),
+        RepositoryProvider.value(value: getStartingBalance),
         RepositoryProvider<LogRepository>.value(value: logRepo),
         BlocProvider(
           create: (_) => ClockBloc(
-            clockIn:            clockIn,
-            clockOut:           clockOut,
-            repository:         activeSessionRepo,
+            clockIn: clockIn,
+            clockOut: clockOut,
+            repository: activeSessionRepo,
             settingsRepository: settingsRepo,
             notificationService: notificationService,
           ),
         ),
         BlocProvider(
+          create: (_) => NightStatsCubit(
+            getLogs: getLogs,
+            getStartingBalance: getStartingBalance,
+          )..refresh(),
+        ),
+        BlocProvider(
           create: (_) => LogsBloc(
-            getLogs:    getLogs,
+            getLogs: getLogs,
             repository: logRepo,
           )..add(const LogsStarted()),
         ),
@@ -141,16 +157,16 @@ class ClockApp extends StatelessWidget {
               : AppColors.accent;
 
           return MaterialApp(
-            title:        'Work Clock',
+            title: 'Work Clock',
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
               scaffoldBackgroundColor: AppColors.background,
               colorScheme: ColorScheme.dark(
-                primary:   accentColor,
+                primary: accentColor,
                 secondary: accentColor,
-                surface:   AppColors.surface,
+                surface: AppColors.surface,
               ),
-              fontFamily:  'Roboto',
+              fontFamily: 'Roboto',
               useMaterial3: true,
             ),
             home: const AppShell(),

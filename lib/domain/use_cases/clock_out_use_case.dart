@@ -1,4 +1,4 @@
-import '../entities/active_session.dart';
+import '../entities/clock_out_result.dart';
 import '../repositories/active_session_repository.dart';
 
 /// ─────────────────────────────────────────────────────────────
@@ -9,5 +9,5 @@ class ClockOutUseCase {
 
   const ClockOutUseCase(this._repository);
 
-  Future<ActiveSession> call() => _repository.clockOut();
+  Future<ClockOutResult> call() => _repository.clockOut();
 }

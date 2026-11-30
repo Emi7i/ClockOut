@@ -1,4 +1,6 @@
 import '../entities/active_session.dart';
+import '../entities/clock_out_result.dart';
+import '../entities/log_entry.dart';
 
 /// ─────────────────────────────────────────────────────────────
 ///  ACTIVE SESSION REPOSITORY  –  Abstract Contract (Domain Layer)
@@ -17,7 +19,15 @@ abstract interface class ActiveSessionRepository {
   Future<ActiveSession> clockIn({bool alarmEnabled = false});
 
   /// Ends the active session.
-  Future<ActiveSession> clockOut();
+  ///
+  /// The session is written to the logs as the one entry for its day,
+  /// replacing any entry already on that day, unless it ran for less than the
+  /// grace period (`AppConstants.clockOutGracePeriod`): then nothing is written
+  /// and the result says so.
+  Future<ClockOutResult> clockOut();
+
+  /// The log already recorded for [day], or null (there is one entry per day).
+  Future<LogEntry?> logOnDay(DateTime day);
 
   /// Updates the entire active session state.
   Future<void> updateActiveSession(ActiveSession session);

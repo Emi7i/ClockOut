@@ -3,6 +3,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:clock_app/domain/entities/active_session.dart';
+import 'package:clock_app/domain/entities/clock_out_result.dart';
 import 'package:clock_app/domain/entities/user_settings.dart';
 import 'package:clock_app/domain/repositories/active_session_repository.dart';
 import 'package:clock_app/domain/repositories/user_settings_repository.dart';
@@ -35,6 +36,9 @@ void main() {
     mockClockIn = MockClockInUseCase();
     mockClockOut = MockClockOutUseCase();
     mockNotificationService = MockNotificationService();
+
+    // No log yet today, so Start Shift goes straight through.
+    when(() => mockRepository.logOnDay(any())).thenAnswer((_) async => null);
 
     // Default mock behaviors
     when(() => mockNotificationService.scheduleShiftEndNotification(
@@ -127,7 +131,8 @@ void main() {
     blocTest<ClockBloc, ClockState>(
       'cancels notification when ClockOutRequested succeeds',
       build: () {
-        when(() => mockClockOut()).thenAnswer((_) async => tActiveSession);
+        when(() => mockClockOut()).thenAnswer((_) async =>
+            ClockOutResult(session: tActiveSession, saved: true));
         return ClockBloc(
           clockIn: mockClockIn,
           clockOut: mockClockOut,
@@ -140,6 +145,107 @@ void main() {
       verify: (_) {
         verify(() => mockNotificationService.cancelAllShiftNotifications()).called(1);
       },
+    );
+
+    blocTest<ClockBloc, ClockState>(
+      'the alarm setting is still there after the shift ends (the Alarm '
+      'button does not switch itself off)',
+      build: () {
+        when(() => mockClockOut()).thenAnswer((_) async =>
+            ClockOutResult(session: tActiveSession, saved: true));
+        return ClockBloc(
+          clockIn: mockClockIn,
+          clockOut: mockClockOut,
+          repository: mockRepository,
+          settingsRepository: mockSettingsRepository,
+          notificationService: mockNotificationService,
+        );
+      },
+      seed: () => ClockActive(
+        currentTime: DateTime.now(),
+        clockedInAt: tActiveSession.clockedInAt,
+        remaining: const Duration(hours: 1),
+        alarmEnabled: true,
+      ),
+      act: (bloc) => bloc.add(const ClockOutRequested()),
+      expect: () => [
+        isA<ClockIdle>().having((s) => s.alarmEnabled, 'alarmEnabled', true),
+      ],
+    );
+
+    blocTest<ClockBloc, ClockState>(
+      'coming back to the app with no shift keeps the Alarm button as it was '
+      '(ClockStarted runs on every resume)',
+      build: () {
+        when(() => mockRepository.getActiveSession())
+            .thenAnswer((_) async => null);
+        return ClockBloc(
+          clockIn: mockClockIn,
+          clockOut: mockClockOut,
+          repository: mockRepository,
+          settingsRepository: mockSettingsRepository,
+          notificationService: mockNotificationService,
+        );
+      },
+      seed: () => ClockIdle(currentTime: DateTime.now(), alarmEnabled: true),
+      act: (bloc) => bloc.add(const ClockStarted()),
+      expect: () => [
+        isA<ClockIdle>().having((s) => s.alarmEnabled, 'alarmEnabled', true),
+      ],
+    );
+
+    blocTest<ClockBloc, ClockState>(
+      'switching the alarm while one rings silences it: the sign no longer '
+      'says "Stop alarm"',
+      build: () {
+        when(() => mockRepository.setAlarmSound(enabled: any(named: 'enabled')))
+            .thenAnswer((_) async => {});
+        return ClockBloc(
+          clockIn: mockClockIn,
+          clockOut: mockClockOut,
+          repository: mockRepository,
+          settingsRepository: mockSettingsRepository,
+          notificationService: mockNotificationService,
+        );
+      },
+      seed: () => ClockActive(
+        currentTime: DateTime.now(),
+        clockedInAt: DateTime.now().subtract(const Duration(hours: 9)),
+        remaining: Duration.zero,
+        alarmEnabled: true,
+      ),
+      act: (bloc) async {
+        bloc.add(const AlertFired(2));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        bloc.add(const AlarmToggled(enabled: false));
+      },
+      expect: () => [
+        isA<ClockActive>().having((s) => s.isRinging, 'ringing', true),
+        isA<ClockActive>()
+            .having((s) => s.isRinging, 'ringing', false)
+            .having((s) => s.alarmEnabled, 'alarmEnabled', false),
+      ],
+    );
+
+    blocTest<ClockBloc, ClockState>(
+      'AlarmToggled with no shift running flips the setting (it is used by the '
+      'next Start Shift)',
+      build: () {
+        when(() => mockRepository.setAlarmSound(enabled: any(named: 'enabled')))
+            .thenAnswer((_) async => {});
+        return ClockBloc(
+          clockIn: mockClockIn,
+          clockOut: mockClockOut,
+          repository: mockRepository,
+          settingsRepository: mockSettingsRepository,
+          notificationService: mockNotificationService,
+        );
+      },
+      seed: () => ClockIdle(currentTime: DateTime.now()),
+      act: (bloc) => bloc.add(const AlarmToggled(enabled: true)),
+      expect: () => [
+        isA<ClockIdle>().having((s) => s.alarmEnabled, 'alarmEnabled', true),
+      ],
     );
 
     blocTest<ClockBloc, ClockState>(

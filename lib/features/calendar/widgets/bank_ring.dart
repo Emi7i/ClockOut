@@ -36,7 +36,7 @@ class BankRing extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.bankRing, width: thickness),
+                border: Border.all(color: AppColors.vacationPink, width: thickness),
               ),
             ),
           ),

@@ -17,9 +17,20 @@ final class ClockIdle extends ClockState {
   final DateTime currentTime;
   final bool alarmEnabled;
 
+  /// Set when the user tried to start a shift but today already has a log
+  /// entry: the shift was NOT started and the UI should ask whether to
+  /// replace this entry.
+  final LogEntry? conflictingLog;
+
+  /// True on the state right after a shift was ended inside the grace period
+  /// and therefore not saved (the UI says so once).
+  final bool sessionTooShort;
+
   const ClockIdle({
     required this.currentTime,
     this.alarmEnabled = false,
+    this.conflictingLog,
+    this.sessionTooShort = false,
   });
 }
 
@@ -27,16 +38,16 @@ final class ClockIdle extends ClockState {
 final class ClockActive extends ClockState {
   final DateTime currentTime;
   final DateTime clockedInAt;
-  final Duration remaining;     // time until end-of-shift
+  final Duration remaining; // time until end-of-shift
   final bool alarmEnabled;
-  final Duration? nextAlarmIn;  // null when alarm is off
-  final bool isRinging;         // true when an alarm is currently firing
+  final Duration? nextAlarmIn; // null when alarm is off
+  final bool isRinging; // true when an alarm is currently firing
 
   const ClockActive({
     required this.currentTime,
     required this.clockedInAt,
     required this.remaining,
-    this.alarmEnabled  = false,
+    this.alarmEnabled = false,
     this.nextAlarmIn,
     this.isRinging = false,
   });

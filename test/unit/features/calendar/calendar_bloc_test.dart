@@ -2,10 +2,13 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:clock_app/domain/entities/log_entry.dart';
 import 'package:clock_app/domain/repositories/log_repository.dart';
 import 'package:clock_app/domain/use_cases/get_logs_use_case.dart';
+import 'package:clock_app/domain/use_cases/get_starting_balance_use_case.dart';
 import 'package:clock_app/features/calendar/bloc/calendar_bloc.dart';
 import 'package:clock_app/features/calendar/cat_assets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../helpers/memory_bank_repository.dart';
 
 class MockGetLogsUseCase extends Mock implements GetLogsUseCase {}
 
@@ -33,8 +36,12 @@ void main() {
     repository = MockLogRepository();
   });
 
-  CalendarBloc build() =>
-      CalendarBloc(getLogs: getLogs, repository: repository, today: today);
+  CalendarBloc build() => CalendarBloc(
+        getLogs: getLogs,
+        getStartingBalance: zeroStartingBalance(),
+        repository: repository,
+        today: today,
+      );
 
   test('starts on the current month with today selected', () {
     final state = build().state;
@@ -228,4 +235,44 @@ void main() {
       verify(() => getLogs()).called(1);
     },
   );
+
+  group('the bank starts from the starting balance', () {
+    test('bank = starting balance + every log', () async {
+      when(() => getLogs()).thenAnswer((_) async => [
+            log(DateTime(2026, 11, 20, 15), 120, id: 1),
+            log(DateTime(2026, 11, 21, 15), -30, id: 2),
+          ]);
+      final bloc = CalendarBloc(
+        getLogs: getLogs,
+        getStartingBalance: GetStartingBalanceUseCase(
+            MemoryBankRepository(const Duration(hours: 10))),
+        repository: repository,
+        today: today,
+      );
+      addTearDown(bloc.close);
+
+      bloc.add(const CalendarStarted());
+      final loaded = await bloc.stream.firstWhere((s) => !s.isLoading);
+
+      expect(loaded.startingBalance, const Duration(hours: 10));
+      expect(loaded.bankBalance, const Duration(hours: 11, minutes: 30));
+    });
+
+    test('with no logs the bank is just the starting balance', () async {
+      when(() => getLogs()).thenAnswer((_) async => []);
+      final bloc = CalendarBloc(
+        getLogs: getLogs,
+        getStartingBalance: GetStartingBalanceUseCase(
+            MemoryBankRepository(const Duration(minutes: -45))),
+        repository: repository,
+        today: today,
+      );
+      addTearDown(bloc.close);
+
+      bloc.add(const CalendarStarted());
+      final loaded = await bloc.stream.firstWhere((s) => !s.isLoading);
+
+      expect(loaded.bankBalance, const Duration(minutes: -45));
+    });
+  });
 }

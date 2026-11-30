@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../domain/entities/log_entry.dart';
 import '../../../domain/use_cases/clock_in_use_case.dart';
 import '../../../domain/use_cases/clock_out_use_case.dart';
 import '../../../domain/repositories/active_session_repository.dart';
@@ -18,19 +19,19 @@ part 'clock_state.dart';
 ///  countdown and time display stay live.
 /// ─────────────────────────────────────────────────────────────
 class ClockBloc extends Bloc<ClockEvent, ClockState> {
-  final ClockInUseCase              _clockIn;
-  final ClockOutUseCase             _clockOut;
-  final ActiveSessionRepository     _repository;
-  final UserSettingsRepository      _settingsRepository;
-  final NotificationService         _notificationService;
+  final ClockInUseCase _clockIn;
+  final ClockOutUseCase _clockOut;
+  final ActiveSessionRepository _repository;
+  final UserSettingsRepository _settingsRepository;
+  final NotificationService _notificationService;
 
   static const Duration _shiftDuration = AppConstants.shiftDuration;
 
-  Timer?              _ticker;
+  Timer? _ticker;
   StreamSubscription? _alertFiredSubscription;
-  DateTime?           _nextAlarmAt;
-  bool                _isRinging = false;
-  int                 _currentNotificationId = NotificationService.shiftAlarmId;
+  DateTime? _nextAlarmAt;
+  bool _isRinging = false;
+  int _currentNotificationId = NotificationService.shiftAlarmId;
 
   ClockBloc({
     required ClockInUseCase clockIn,
@@ -38,26 +39,28 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     required ActiveSessionRepository repository,
     required UserSettingsRepository settingsRepository,
     required NotificationService notificationService,
-  })  : _clockIn             = clockIn,
-        _clockOut            = clockOut,
-        _repository          = repository,
-        _settingsRepository  = settingsRepository,
+  })  : _clockIn = clockIn,
+        _clockOut = clockOut,
+        _repository = repository,
+        _settingsRepository = settingsRepository,
         _notificationService = notificationService,
         super(const ClockLoading()) {
-    on<ClockStarted>      (_onStarted);
-    on<ClockInRequested>  (_onClockIn);
-    on<ClockInTimeEdited> (_onClockInTimeEdited);
-    on<ClockOutRequested> (_onClockOut);
-    on<AlarmToggled>      (_onAlarmToggled);
+    on<ClockStarted>(_onStarted);
+    on<ClockInRequested>(_onClockIn);
+    on<ClockInConflictDismissed>(_onClockInConflictDismissed);
+    on<ClockInTimeEdited>(_onClockInTimeEdited);
+    on<ClockOutRequested>(_onClockOut);
+    on<AlarmToggled>(_onAlarmToggled);
     on<AlarmStopRequested>(_onAlarmStop);
-    on<AlertFired>        (_onAlertFired);
-    on<ClockTicked>       (_onTicked);
+    on<AlertFired>(_onAlertFired);
+    on<ClockTicked>(_onTicked);
 
     _listenToAlertFired();
   }
 
   void _listenToAlertFired() {
-    _alertFiredSubscription = _notificationService.alertFiredStream.listen((id) {
+    _alertFiredSubscription =
+        _notificationService.alertFiredStream.listen((id) {
       if (NotificationService.allIds.contains(id)) {
         add(AlertFired(id));
       }
@@ -67,13 +70,21 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
   // ── Handlers ──────────────────────────────────────────────
 
   Future<void> _onStarted(
-      ClockStarted event,
-      Emitter<ClockState> emit,
-      ) async {
+    ClockStarted event,
+    Emitter<ClockState> emit,
+  ) async {
     try {
       final active = await _repository.getActiveSession();
       if (active == null) {
-        emit(ClockIdle(currentTime: DateTime.now()));
+        // (This also runs whenever the app comes back to the foreground: the
+        // Alarm button keeps what it was set to.)
+        emit(ClockIdle(
+          currentTime: DateTime.now(),
+          alarmEnabled: switch (state) {
+            ClockIdle(:final alarmEnabled) => alarmEnabled,
+            _ => false,
+          },
+        ));
       } else {
         _startTicker();
 
@@ -93,11 +104,27 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
   }
 
   Future<void> _onClockIn(
-      ClockInRequested event,
-      Emitter<ClockState> emit,
-      ) async {
+    ClockInRequested event,
+    Emitter<ClockState> emit,
+  ) async {
     try {
-      final bool initialAlarmEnabled = state is ClockIdle ? (state as ClockIdle).alarmEnabled : false;
+      if (state is ClockActive) return; // already running
+      final bool initialAlarmEnabled =
+          state is ClockIdle ? (state as ClockIdle).alarmEnabled : false;
+
+      // One entry per day: if today already has one, ask before starting.
+      if (!event.confirmedReplace) {
+        final existing = await _repository.logOnDay(DateTime.now());
+        if (existing != null) {
+          emit(ClockIdle(
+            currentTime: DateTime.now(),
+            alarmEnabled: initialAlarmEnabled,
+            conflictingLog: existing,
+          ));
+          return;
+        }
+      }
+
       final session = await _clockIn(alarmEnabled: initialAlarmEnabled);
       _startTicker();
 
@@ -109,16 +136,33 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     }
   }
 
+  void _onClockInConflictDismissed(
+    ClockInConflictDismissed event,
+    Emitter<ClockState> emit,
+  ) {
+    if (state case ClockIdle idle) {
+      emit(ClockIdle(
+        currentTime: idle.currentTime,
+        alarmEnabled: idle.alarmEnabled,
+      ));
+    }
+  }
+
   Future<void> _onClockInTimeEdited(
-      ClockInTimeEdited event,
-      Emitter<ClockState> emit,
-      ) async {
+    ClockInTimeEdited event,
+    Emitter<ClockState> emit,
+  ) async {
     if (state is! ClockActive) return;
     try {
       final activeState = state as ClockActive;
       await _repository.updateActiveClockInTime(event.newTime);
 
+      // This stops every alarm, one that is ringing included, so the shift is
+      // no longer ringing and the old "next alarm" no longer counts. (The
+      // shift can be edited from the "End shift" and "Stop alarm" screens.)
       await _notificationService.cancelAllShiftNotifications();
+      _isRinging = false;
+      _nextAlarmAt = null;
       scheduleNextAlarm();
 
       emit(_buildActiveState(event.newTime, activeState.alarmEnabled));
@@ -128,24 +172,35 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
   }
 
   Future<void> _onClockOut(
-      ClockOutRequested event,
-      Emitter<ClockState> emit,
-      ) async {
+    ClockOutRequested event,
+    Emitter<ClockState> emit,
+  ) async {
     try {
+      // The Alarm button is always on screen, so it keeps its setting when the
+      // shift ends instead of switching itself off.
+      final alarmEnabled = switch (state) {
+        ClockActive(:final alarmEnabled) => alarmEnabled,
+        _ => false,
+      };
       _ticker?.cancel();
       await _notificationService.cancelAllShiftNotifications();
 
-      _nextAlarmAt             = null;
-      _isRinging               = false;
-      await _clockOut();
+      _nextAlarmAt = null;
+      _isRinging = false;
+      final result = await _clockOut();
 
-      emit(ClockIdle(currentTime: DateTime.now()));
+      emit(ClockIdle(
+        currentTime: DateTime.now(),
+        alarmEnabled: alarmEnabled,
+        sessionTooShort: !result.saved,
+      ));
     } catch (e) {
       emit(ClockError(e.toString()));
     }
   }
 
-  Future<void> _onAlarmStop(AlarmStopRequested event, Emitter<ClockState> emit) async {
+  Future<void> _onAlarmStop(
+      AlarmStopRequested event, Emitter<ClockState> emit) async {
     stopActiveAlarm();
     _isRinging = false;
     if (state case ClockActive active) {
@@ -154,19 +209,22 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
   }
 
   Future<void> _onAlarmToggled(
-      AlarmToggled event,
-      Emitter<ClockState> emit,
-      ) async {
+    AlarmToggled event,
+    Emitter<ClockState> emit,
+  ) async {
     await _repository.setAlarmSound(enabled: event.enabled);
     // cancel the current notif gracefully
     stopActiveAlarm();
 
     if (state case ClockActive active) {
+      // Switching the alarm silences the one that is ringing, so the sign must
+      // not keep saying "Stop alarm".
+      _isRinging = false;
       scheduleNextAlarm(override: true); // overrides current notif
       emit(_buildActiveState(active.clockedInAt, event.enabled));
     } else if (state case ClockIdle idle) {
       emit(ClockIdle(
-        currentTime:  idle.currentTime,
+        currentTime: idle.currentTime,
         alarmEnabled: event.enabled,
       ));
     }
@@ -207,7 +265,7 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
   // ── Helpers ───────────────────────────────────────────────
 
   /// This function schedules the next alarm automatically
-  void scheduleNextAlarm({bool override = false}) async{
+  void scheduleNextAlarm({bool override = false}) async {
     try {
       final active = await _repository.getActiveSession();
       final settings = await _settingsRepository.getSettings();
@@ -230,7 +288,8 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
         }
 
         _nextAlarmAt = nextRepeat;
-        var notifToSchedule = override ? _currentNotificationId : _getNextRepeatId();
+        var notifToSchedule =
+            override ? _currentNotificationId : _getNextRepeatId();
 
         await _notificationService.scheduleRepeatNotification(
           scheduledDate: nextRepeat,
@@ -240,12 +299,12 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
           notificationId: notifToSchedule,
         );
       }
-    }catch (e) {
+    } catch (e) {
       developer.log(e.toString());
     }
   }
 
-  void stopActiveAlarm() async{
+  void stopActiveAlarm() async {
     await _notificationService.cancelNotification(_currentNotificationId);
   }
 
@@ -253,7 +312,7 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
   /// It doesn't change the _currentNotificationId
   int _getNextRepeatId() {
     // If _currentNotificationId == 4 return 2
-    if (_currentNotificationId >= NotificationService.repeatPoolId.last){
+    if (_currentNotificationId >= NotificationService.repeatPoolId.last) {
       return NotificationService.repeatPoolId[0];
     } else {
       return _currentNotificationId + 1;
@@ -261,8 +320,8 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
   }
 
   ClockActive _buildActiveState(DateTime clockedInAt, bool alarmEnabled) {
-    final now       = DateTime.now();
-    final elapsed   = now.difference(clockedInAt);
+    final now = DateTime.now();
+    final elapsed = now.difference(clockedInAt);
     final remaining = _shiftDuration - elapsed;
 
     Duration? nextAlarmIn;
@@ -272,12 +331,12 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     }
 
     return ClockActive(
-      currentTime:  now,
-      clockedInAt:  clockedInAt,
-      remaining:    remaining.isNegative ? Duration.zero : remaining,
+      currentTime: now,
+      clockedInAt: clockedInAt,
+      remaining: remaining.isNegative ? Duration.zero : remaining,
       alarmEnabled: alarmEnabled,
-      nextAlarmIn:  nextAlarmIn,
-      isRinging:    _isRinging,
+      nextAlarmIn: nextAlarmIn,
+      isRinging: _isRinging,
     );
   }
 
@@ -285,7 +344,7 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     _ticker?.cancel();
     _ticker = Timer.periodic(
       const Duration(seconds: 1),
-          (_) => add(const ClockTicked()),
+      (_) => add(const ClockTicked()),
     );
   }
 

@@ -10,6 +10,21 @@ abstract final class AppColors {
   /// Main screen background (near-black)
   static const Color background = Color(0xFF1E1E1E);
 
+  // ── Home scene (Day / Night) ──────────────────────────────
+  /// Top and bottom of the full-bleed sky gradient.
+  static const Color skyTop = Color(0xFF000000);
+  static const Color skyBottom = Color(0xFF05071C);
+
+  /// Fill of the "Start Shift" card (glass over the sky).
+  static const Color startCardFill = Color(0x14FFFFFF);
+  static const Color startCardBorder = Color(0xFF404040);
+
+  /// Subtle ring around the selected Night body.
+  static const Color selectionRing = Color(0x80FFFFFF);
+
+  /// The quieter line of the running-shift screen ("Shift started at …").
+  static const Color shiftMuted = Color(0xFFBFBFBF);
+
   /// Bottom navigation bar background
   static const Color navBar = Color(0xFF343A40);
 
@@ -23,9 +38,9 @@ abstract final class AppColors {
   static const Color accent = Color(0xFFC8F000);
 
   // ── Text ──────────────────────────────────────────────────
-  static const Color textPrimary   = Color(0xFFFFFFFF);
+  static const Color textPrimary = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xFFCCCCCC);
-  static const Color textMuted     = Color(0xFF888888);
+  static const Color textMuted = Color(0xFF888888);
 
   // ── Semantic ──────────────────────────────────────────────
   /// Positive log entries (early / overtime)
@@ -56,11 +71,53 @@ abstract final class AppColors {
   /// Secondary text on calendar rows (clock in/out times)
   static const Color calendarTextSecondary = Color(0xFFBCBCBC);
 
-  /// Bonus amount highlight
-  static const Color bonus = Color(0xFF2AB26E);
+  // ── Cat colours ───────────────────────────────────────────
+  // The colour of each kind of day, as drawn in the cats (assets/cats) and used
+  // wherever the app marks that kind of day.
 
-  /// Ring around the cat of a vacation paid from the time bank.
-  static const Color bankRing = Color(0xFFB22A7C);
+  /// Bonus time: the bonus cat, the bonus amount in the agenda, the Night
+  /// "Bonus earned" figure.
+  static const Color bonusGreen = Color(0xFF2AB26E);
+
+  /// Vacation: the vacation cat, the ring around a vacation paid from the time
+  /// bank, the Night "Vacation days" figure.
+  static const Color vacationPink = Color(0xFFB22A7C);
+
+  /// Remote work: the remote cat, the Night "Remote" figure.
+  static const Color remotePurple = Color(0xFF70017A);
+
+  /// A normal shift: the worker cat.
+  static const Color workerBlue = Color(0xFF00BCD1);
+
+  /// Left early: the early-leave cat.
+  static const Color lateRed = Color(0xFFFF0004);
+
+  // ── Glass buttons (redesign) ──────────────────────────────
+  // The smoked-glass buttons of the home scene's top bar (Figma "Liquid glass").
+  // What glows or is lit takes the user's accent colour; these are the neutral
+  // parts of the glass.
+
+  /// The lit glass, top to bottom (its bottom edge also picks up the accent).
+  static const Color glassTop = Color(0xFF263747);
+  static const Color glassUpper = Color(0xFF101B29);
+  static const Color glassLower = Color(0xFF050C16);
+
+  /// Drop shadow under the glass, its inner bevel and its top shine.
+  static const Color glassShadow = Color(0xFF020611);
+  static const Color glassBevel = Color(0xFFB1D7F0);
+  static const Color glassShine = Color(0xFFE7F2FF);
+
+  /// The unlit (switched off) graphite glass, top to bottom, and its edges.
+  static const Color graphiteTop = Color(0xFF1F2226);
+  static const Color graphiteMid = Color(0xFF0D1013);
+  static const Color graphiteBottom = Color(0xFF121417);
+  static const Color graphiteEdge = Color(0xFFE5EFF4);
+  static const Color graphiteBevel = Color(0xFFC4CDD1);
+  static const Color graphiteShine = Color(0xFFE2ECF1);
+  static const Color graphiteShadow = Color(0xFF060606);
+
+  /// The icon on the unlit glass.
+  static const Color glassIconOff = Color(0xFF8A949E);
 
   // ── Add log popup (redesign) ──────────────────────────────
   /// Input fields and the slider track
