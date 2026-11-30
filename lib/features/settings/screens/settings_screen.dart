@@ -268,16 +268,44 @@ class SettingsScreen extends StatelessWidget {
 
   // ── Helpers ───────────────────────────────────────────────
 
+  /// "Fix delayed alerts". Late alerts come from three things: no notification
+  /// permission, no exact-alarm permission, and Android's battery optimisation
+  /// putting the app to sleep (Doze), which is the usual culprit and the one
+  /// that needs asking for. Everything that is still missing is asked for; the
+  /// user always gets an answer, because when all of it is already granted
+  /// the system shows nothing and the button would look broken.
   void _requestAdvancedPermissions(BuildContext context) async {
-    await Permission.notification.request();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void say(String text) => messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+
+    final notifications = await Permission.notification.request();
+    var needsSystemSettings = notifications.isPermanentlyDenied;
+    var allGranted = notifications.isGranted;
 
     if (Platform.isAndroid) {
-      final status = await Permission.scheduleExactAlarm.request();
-      if (status.isDenied || status.isPermanentlyDenied) {
+      final exact = await Permission.scheduleExactAlarm.request();
+      if (!exact.isGranted) {
         // This permission can only be granted from system settings on
-        // most Android versions — send the user there directly.
-        await openAppSettings();
+        // most Android versions.
+        needsSystemSettings = true;
+        allGranted = false;
       }
+
+      // Ask Android not to put the app to sleep. Shows the system's "Allow
+      // app to always run in the background?" prompt, unless already allowed.
+      final battery = await Permission.ignoreBatteryOptimizations.request();
+      if (!battery.isGranted) allGranted = false;
+    }
+
+    if (needsSystemSettings) {
+      say('Allow the missing permissions in the app settings.');
+      await openAppSettings();
+    } else if (allGranted) {
+      say('Alerts are already set up to arrive on time.');
+    } else {
+      say('Allow everything above so alerts arrive on time.');
     }
   }
 

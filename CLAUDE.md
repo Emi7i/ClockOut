@@ -350,7 +350,10 @@ widgets take a `scale`).
   than its line clips itself):
   `> ui` (accent colour, clock format, theme), `> shift timer` (time delay, alarm
   sound), `> work rules` (adjust bonus balance, vacation days, remote days) and
-  `> other` (fix delayed alerts, then the red **Delete all Logs** button, which
+  `> other` (fix delayed alerts: asks for notifications, exact alarms and
+  **exempting the app from battery optimisation** (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`,
+  the usual cause of late alerts), and always answers with a snackbar, because
+  when all is already granted the system shows nothing; then the red **Delete all Logs** button, which
   is a card-sized item of the list, not pinned any more). A new setting goes
   under the section it belongs to; a new section is another `_section` call.
 - **No bottom nav bar.** `SettingsScreen(onBack:, alarmSoundEnabled:,
