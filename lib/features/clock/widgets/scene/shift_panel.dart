@@ -82,7 +82,7 @@ class ShiftPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The lowest the top bar reaches: the status bar plus the bar itself. The
-    // screens are anchored to the bottom, but never rise above this line.
+    // screens follow the screen's height but never rise above this line.
     final floor = MediaQuery.paddingOf(context).top +
         AppDimensions.topBarHeight +
         topBarGap;
@@ -109,6 +109,18 @@ class ShiftPanel extends StatelessWidget {
     );
   }
 
+  /// A screen's layout: its block sits at the same share of the screen's
+  /// height as on the reference phone ([SceneLayout.followingHeight]), so it
+  /// looks the same on every phone, and never above the top bar ([floor]).
+  static SceneLayout _blockLayout(
+    SceneLayout layout,
+    double floor,
+    double designTop,
+  ) =>
+      layout
+          .followingHeight(designTop: designTop)
+          .keepBelow(floor, designTop: designTop);
+
   Widget _content(SceneLayout layout, double floor) {
     final shift = active;
     final mode = shiftPanelMode(shift);
@@ -116,7 +128,7 @@ class ShiftPanel extends StatelessWidget {
       ShiftPanelMode.none => const SizedBox.shrink(key: ValueKey('none')),
       ShiftPanelMode.running => _RunningScreen(
           key: const ValueKey('running'),
-          layout: layout.keepBelow(floor, designTop: _RunningScreen.topEdge),
+          layout: _blockLayout(layout, floor, _RunningScreen.topEdge),
           active: shift!,
           is12Hour: is12Hour,
           onChangeStart: onChangeStart,
@@ -126,7 +138,7 @@ class ShiftPanel extends StatelessWidget {
           key: const ValueKey('sign'),
           // The same floor whether or not the button above the sign shows, so
           // the sign never jumps when an alarm starts or stops.
-          layout: layout.keepBelow(floor, designTop: _SignScreen.topEdge),
+          layout: _blockLayout(layout, floor, _SignScreen.topEdge),
           ringing: mode == ShiftPanelMode.ringing,
           nextAlarm: DurationFormatter.nextAlarm(_untilNextAlarm(shift!)),
           onChangeStart: onChangeStart,
@@ -210,12 +222,13 @@ class _RunningScreen extends StatelessWidget {
   /// The horizontal middle of the screen.
   static const double _cx = 194;
 
-  // Where everything on this screen sits, in design pixels (the 388×764
-  // frame; middles of each item). The whole screen is ANCHORED TO THE BOTTOM,
-  // like the Earth, the caption and the End shift screen: on a taller phone it
-  // keeps its distance from the Earth and the extra room goes above it, on a
-  // shorter one it moves up with the Earth. The items keep their places
-  // relative to each other.
+  // Where everything on this screen sits, in design pixels as they look on
+  // the reference phone (middles of each item; see
+  // [SceneLayout.followingHeight]). The screen is ONE BLOCK that sits at the
+  // same share of the screen's height on every phone, so it looks the same
+  // everywhere; its items keep their places relative to each other (they
+  // scale with the width). Things are placed with `bottomAnchored: true`,
+  // which applies the block's shift.
   static const double _changeStartY = 211.5; // "Change start time" button
   static const double _startedY = 251.4; // "Shift started at 3:17 pm"
   static const double _timerY = 328.4; // the countdown
@@ -397,11 +410,12 @@ class _SignScreen extends StatelessWidget {
     required this.onEndShift,
   });
 
-  // Where everything on this screen sits, in design pixels (the 388×764 frame).
-  // The whole screen is ANCHORED TO THE BOTTOM, like the Earth and the caption:
-  // on a taller phone it keeps its distance from the Earth and the extra room
-  // goes above it; on a shorter one it moves up with the Earth instead of
-  // running into it.
+  // Where everything on this screen sits, in design pixels as they look on
+  // the reference phone (see [SceneLayout.followingHeight]). The screen is ONE
+  // BLOCK (the button above the sign, the sign and the countdown) that sits at
+  // the same share of the screen's height on every phone, so it looks the same
+  // everywhere; the button keeps its gap to the sign. Things are placed with
+  // `bottomAnchored: true`, which applies the block's shift.
 
   /// The sign: its top edge and height.
   static const double _signTop = 227.586;

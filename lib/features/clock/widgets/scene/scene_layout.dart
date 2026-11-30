@@ -24,6 +24,39 @@ class SceneLayout {
 
   const SceneLayout._(this.size, this.scale, this.bottomShift);
 
+  /// The phone the running-shift screens and the swipe hints were tuned on, by
+  /// eye: a Samsung Galaxy A55, 384 × 832 dp (1080 × 2340 px at 450 dpi). The
+  /// coordinates of those things are design pixels (the 388-wide frame) AS THEY
+  /// LOOK ON THIS PHONE, which is taller than the 764 px Figma frame.
+  static const double referencePhoneWidth = 384;
+  static const double referencePhoneHeight = 832;
+
+  /// The reference phone's height in design pixels (it is 76.7 more than the
+  /// Figma frame's 764).
+  static const double referenceDesignHeight =
+      referencePhoneHeight * designWidth / referencePhoneWidth;
+
+  /// How much a vertical position stretches on this screen compared with the
+  /// reference phone: this screen's height over the reference's, in pixels per
+  /// design pixel. 1 / [scale] on a phone with the reference's proportions.
+  double get heightRatio => size.height / referenceDesignHeight;
+
+  /// This layout for a BLOCK of things (a screen's buttons and texts) that
+  /// should look the same on every phone: the block's top edge, at design y
+  /// [designTop], sits at the same SHARE of the screen's height as on the
+  /// reference phone, and the block keeps its shape: everything in it moves by
+  /// the same amount, so the gaps between its things are only ever scaled by
+  /// the width, like the things themselves.
+  ///
+  /// Place the block's things with `bottomAnchored: true`: that applies this
+  /// layout's [bottomShift], which is now the block's shift. On the reference
+  /// phone it is exactly 0, so things are where they were tuned.
+  SceneLayout followingHeight({required double designTop}) => SceneLayout._(
+        size,
+        scale,
+        designTop * (heightRatio - scale),
+      );
+
   /// A copy in which bottom-anchored things never rise above [floor] (screen
   /// pixels from the top edge): [bottomShift] is raised just enough that
   /// something drawn at design y [designTop] (bottom-anchored) is no higher

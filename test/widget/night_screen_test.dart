@@ -164,7 +164,7 @@ void main() {
       TextStyle styleOf(WidgetTester t, String text) =>
           t.widget<Text>(find.text(text)).style!;
 
-      testWidgets('Bonus: centred at (200, 668.5), figure in green, 24 px',
+      testWidgets('Bonus: centred at (200, 668.5), figure in green, 32 px like its title',
           (t) async {
         await pumpNight(t, stats(bank: const Duration(hours: 2, minutes: 3)));
         expect(find.text('2 hours 3 minutes'), findsOneWidget);
@@ -177,8 +177,18 @@ void main() {
         expect(title.fontSize, 32);
         expect(title.color, Colors.white);
         final figure = styleOf(t, '2 hours 3 minutes');
-        expect(figure.fontSize, 24);
+        expect(figure.fontSize, 32); // the same size as "Bonus earned:"
         expect(figure.color, AppColors.bonusGreen);
+      });
+
+      testWidgets('Bonus: even a long figure stays on one line at 32 px',
+          (t) async {
+        await pumpNight(t, stats(bank: const Duration(hours: 10, minutes: 30)));
+        final figure = find.text('10 hours 30 minutes');
+        expect(figure, findsOneWidget);
+        expect(styleOf(t, '10 hours 30 minutes').fontSize, 32);
+        expect(t.getSize(figure).height, lessThan(32 * 1.1761 * 1.5)); // 1 line
+        expect(t.getSize(figure).width, lessThan(340));
       });
 
       testWidgets('Vacation: centred at (199.5, 679), figure in pink',

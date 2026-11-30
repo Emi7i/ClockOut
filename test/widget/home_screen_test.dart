@@ -9,10 +9,13 @@ import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
 import 'package:clock_app/features/clock/screens/home_screen.dart';
 import 'package:clock_app/features/clock/widgets/scene/caption_pool.dart';
 import 'package:clock_app/features/clock/widgets/scene/curved_text.dart';
+import 'package:clock_app/features/clock/widgets/scene/scene_layout.dart';
 import 'package:clock_app/features/clock/widgets/scene/shift_caption.dart';
+import 'package:clock_app/features/clock/widgets/scene/sliding_arrows.dart';
 import 'package:clock_app/features/clock/widgets/scene/shift_panel.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -334,9 +337,24 @@ void main() {
       }
     });
 
-    group('anchored to the bottom', () {
-      // The design frame is 388 × 764; a phone of the same width but another
-      // height gets (height − 764) px more (or less) room above the Earth.
+    // The screens' coordinates are design pixels AS THEY LOOK ON THE REFERENCE
+    // PHONE (SceneLayout.toReferencePhone, a Galaxy A55: 384 × 832 dp), so
+    // absolute positions are checked on a phone of that height (840.67 design
+    // pixels at this width), where they sit exactly at their coordinates.
+    const ref = SceneLayout.referenceDesignHeight;
+    Future<void> onReferencePhone(WidgetTester t) async {
+      t.view.physicalSize = const Size(388 * 2, ref * 2);
+      await t.pump();
+    }
+
+    group('looks the same on every phone: follows the screen height', () {
+      // Each screen is one block whose top edge sits at the same SHARE of the
+      // screen's height as on the reference phone (top = topEdge × height /
+      // 840.67 at this width); everything in the block moves by the same
+      // amount. So a taller phone puts it lower, a shorter one higher.
+      double shiftFor(double topEdge, double height) =>
+          topEdge * (height / ref - 1);
+
       Future<void> resize(WidgetTester t, double height) async {
         t.view.physicalSize = Size(388 * 2, height * 2);
         await t.pump();
@@ -350,10 +368,11 @@ void main() {
               matching: find.byType(Image))
           .first;
 
-      testWidgets('the running screen moves with the bottom edge, as one',
+      testWidgets('the running screen follows the screen height, as one block',
           (t) async {
         current = shiftAt(const Duration(hours: 6, minutes: 29));
         await pumpHome(t);
+        await onReferencePhone(t);
 
         List<double> ys() => [
               t.getTopLeft(art(changeStart)).dy,
@@ -363,19 +382,27 @@ void main() {
               t.getTopLeft(art(endEarly)).dy,
             ];
         final normal = ys();
+        final topEdge = normal.first; // the top of the block (its button)
 
-        await resize(t, 900); // 136 px taller: the extra room is above
-        expect(ys(), [for (final y in normal) closeTo(y + 136, 0.5)]);
+        await resize(t, 900); // taller: the whole block is lower
+        expect(ys(), [
+          for (final y in normal) closeTo(y + shiftFor(topEdge, 900), 0.5)
+        ]);
+        expect(ys().first, closeTo(topEdge * 900 / ref, 0.5)); // same share
 
-        await resize(t, 700); // 64 px shorter: it moves up with the Earth
-        expect(ys(), [for (final y in normal) closeTo(y - 64, 0.5)]);
+        await resize(t, 780); // shorter: the whole block is higher
+        expect(ys(), [
+          for (final y in normal) closeTo(y + shiftFor(topEdge, 780), 0.5)
+        ]);
+        expect(ys().first, closeTo(topEdge * 780 / ref, 0.5));
       });
 
-      testWidgets('the End shift screen moves with the bottom edge, as one',
-          (t) async {
+      testWidgets('the End shift screen follows the screen height, as one '
+          'block', (t) async {
         current = shiftAt(over,
             nextAlarmIn: const Duration(minutes: 30, seconds: 15));
         await pumpHome(t);
+        await onReferencePhone(t);
 
         List<double> ys() => [
               t.getTopLeft(art(changeStart)).dy,
@@ -384,22 +411,37 @@ void main() {
               t.getCenter(find.text('30 min 15sec')).dy,
             ];
         final normal = ys();
+        final topEdge = normal.first; // the "Change start time" button
 
         await resize(t, 900);
-        expect(ys(), [for (final y in normal) closeTo(y + 136, 0.5)]);
+        expect(ys(), [
+          for (final y in normal) closeTo(y + shiftFor(topEdge, 900), 0.5)
+        ]);
 
-        await resize(t, 700);
-        expect(ys(), [for (final y in normal) closeTo(y - 64, 0.5)]);
+        await resize(t, 780);
+        expect(ys(), [
+          for (final y in normal) closeTo(y + shiftFor(topEdge, 780), 0.5)
+        ]);
+
+        // The button keeps its gap to the sign: 28 px × the width scale (1).
+        final gap = t.getTopLeft(art(endShift)).dy -
+            t.getBottomLeft(art(changeStart)).dy;
+        expect(gap, closeTo(28, 0.5));
       });
 
       testWidgets('so does the Stop alarm sign', (t) async {
         current = shiftAt(over,
             ringing: true, nextAlarmIn: const Duration(minutes: 10));
         await pumpHome(t);
+        await onReferencePhone(t);
 
         final normal = t.getTopLeft(art(stopAlarm)).dy;
+        // Its block's top edge is the (hidden) button above the sign: 28 px
+        // and a 1.4 × 31 px button above the sign's top.
+        final topEdge = normal - 28 - 30.968 * 1.4;
         await resize(t, 900);
-        expect(t.getTopLeft(art(stopAlarm)).dy, closeTo(normal + 136, 0.5));
+        expect(t.getTopLeft(art(stopAlarm)).dy,
+            closeTo(normal + shiftFor(topEdge, 900), 0.5));
       });
 
       // ── ...but never above the top bar ────────────────────────────────
@@ -427,6 +469,7 @@ void main() {
           'and moves as one', (t) async {
         current = shiftAt(const Duration(hours: 6, minutes: 29));
         await pumpHome(t);
+        await onReferencePhone(t);
         statusBar(t, 48);
         await t.pump();
 
@@ -455,14 +498,16 @@ void main() {
       testWidgets('a phone with room is not affected by the floor', (t) async {
         current = shiftAt(const Duration(hours: 6, minutes: 29));
         await pumpHome(t);
+        await onReferencePhone(t);
         final noBar = t.getTopLeft(art(changeStart)).dy;
 
         statusBar(t, 48);
         await t.pump();
         expect(t.getTopLeft(art(changeStart)).dy, closeTo(noBar, 0.5));
 
-        await resize(t, 900); // taller: still just anchored to the bottom
-        expect(t.getTopLeft(art(changeStart)).dy, closeTo(noBar + 136, 0.5));
+        await resize(t, 900); // taller: the same share of the height
+        expect(t.getTopLeft(art(changeStart)).dy,
+            closeTo(noBar * 900 / ref, 0.5));
       });
 
       testWidgets('a short phone: the End shift screen stops under the top '
@@ -470,6 +515,7 @@ void main() {
           (t) async {
         current = shiftAt(over, nextAlarmIn: const Duration(minutes: 10));
         await pumpHome(t);
+        await onReferencePhone(t);
         statusBar(t, 48);
         await t.pump();
         final normal = [
@@ -536,6 +582,7 @@ void main() {
           'the ring', (t) async {
         current = shiftAt(const Duration(hours: 6, minutes: 29));
         await pumpHome(t);
+        await onReferencePhone(t);
         Finder pillOf(Finder label) => find
             .descendant(
                 of: find
@@ -688,6 +735,7 @@ void main() {
         current = shiftAt(over,
             nextAlarmIn: const Duration(minutes: 30, seconds: 15));
         await pumpHome(t);
+        await onReferencePhone(t);
         Finder art(Finder label) => find
             .descendant(
                 of: find
@@ -818,6 +866,7 @@ void main() {
         current = shiftAt(over,
             ringing: true, nextAlarmIn: const Duration(minutes: 10));
         await pumpHome(t);
+        await onReferencePhone(t);
 
         expect(stopAlarm, findsOneWidget);
         expect(endShift, findsNothing);
@@ -899,6 +948,339 @@ void main() {
             ringing: true, nextAlarmIn: const Duration(minutes: 10)));
         await play(t, const Duration(milliseconds: 2000));
         expect(stopAlarm, findsOneWidget);
+      });
+    });
+
+    group('the swipe hints', () {
+      // Day: the sliding arrows ("statistics"). Night: the strip with six
+      // chevrons ("swipe down for shifts").
+      final dayLabel = find.text('statistics');
+      final nightLabel = find.text('shift');
+      Finder arrow(int i) => find.byKey(ValueKey('sliding-arrow-$i'));
+      Finder nightArrow(int i) =>
+          find.byKey(ValueKey('sliding-arrow-night-$i'));
+      // How far above Figma's place both sets of arrows sit.
+      const lift = SlidingArrows.liftUp;
+
+      Future<void> resize(WidgetTester t, double height) async {
+        t.view.physicalSize = Size(388 * 2, height * 2);
+        await t.pump();
+      }
+
+      testWidgets('always there on the Day scene: also before a shift starts',
+          (t) async {
+        await pumpHome(t); // idle: the Start Shift card
+        await play(t, const Duration(milliseconds: 300));
+        expect(startShift, findsOneWidget);
+
+        expect(dayLabel, findsOneWidget);
+        for (var i = 0; i < 3; i++) {
+          expect(arrow(i), findsOneWidget);
+        }
+        expect(arrow(3), findsNothing); // three arrows, not more
+        expect(nightLabel, findsNothing); // the other hint is for Night
+      });
+
+      testWidgets('on every Day screen: running, End shift and Stop alarm',
+          (t) async {
+        current = shiftAt(const Duration(hours: 1));
+        await pumpHome(t);
+        await play(t, const Duration(milliseconds: 100));
+        expect(dayLabel, findsOneWidget);
+        expect(arrow(0), findsOneWidget);
+        // Iceland 16, white at 60 % (Figma's 62 %, rounded).
+        final style = t.widget<Text>(dayLabel).style!;
+        expect(style.fontFamily, 'Iceland');
+        expect(style.fontSize, 16);
+        expect(style.color!.a, closeTo(0.60, 0.01));
+
+        emit(shiftAt(over, nextAlarmIn: const Duration(minutes: 5)));
+        await play(t, const Duration(milliseconds: 500));
+        expect(endShift, findsOneWidget);
+        expect(dayLabel, findsOneWidget);
+
+        emit(shiftAt(over,
+            ringing: true, nextAlarmIn: const Duration(minutes: 5)));
+        await play(t, const Duration(milliseconds: 500));
+        expect(stopAlarm, findsOneWidget);
+        expect(dayLabel, findsOneWidget);
+      });
+
+      testWidgets('the Day hint shows only while the UFO is parked: hidden '
+          'from Start Shift until it lands, and from End shift until the '
+          'Start Shift card is back', (t) async {
+        double? dayOpacity() {
+          final f =
+              find.ancestor(of: dayLabel, matching: find.byType(Opacity));
+          return f.evaluate().isEmpty ? null : t.widget<Opacity>(f.first).opacity;
+        }
+
+        // Idle: the UFO sits above the Start Shift card, the hint is there.
+        await pumpHome(t);
+        expect(startShift, findsOneWidget);
+        expect(dayOpacity(), 1);
+
+        // Start Shift: it is gone as soon as the UFO takes off, stays gone
+        // while it flies in (it lands at ~2.6 s of the 3 s intro) ...
+        emit(shiftAt(const Duration(minutes: 1)));
+        await play(t, const Duration(milliseconds: 300));
+        expect(dayLabel, findsNothing, reason: '0.3 s: taking off');
+        for (var ms = 600; ms <= 2500; ms += 300) {
+          await play(t, const Duration(milliseconds: 300));
+          expect(dayLabel, findsNothing, reason: 'flying, ${ms + 300} ms');
+        }
+        // ... and is back once it has landed and the timer is there.
+        await play(t, const Duration(milliseconds: 1200));
+        expect(changeStart, findsOneWidget);
+        expect(dayLabel, findsOneWidget);
+        expect(dayOpacity(), 1);
+
+        // End shift (the shift is over: the UFO laps, then flies home): gone
+        // for the lap and the flight...
+        emit(idle());
+        await play(t, const Duration(milliseconds: 400));
+        expect(dayLabel, findsNothing, reason: 'the lap has started');
+        for (var i = 1; i <= 10; i++) {
+          await play(t, const Duration(milliseconds: 300));
+          if (startShift.evaluate().isEmpty) {
+            expect(dayLabel, findsNothing, reason: 'UFO away, ${400 + i * 300} ms');
+          }
+        }
+        // ...and back when the Start Shift card is.
+        await play(t, const Duration(milliseconds: 1500));
+        expect(startShift, findsOneWidget);
+        expect(dayLabel, findsOneWidget);
+        expect(dayOpacity(), 1);
+      });
+
+      testWidgets('a restart in the middle of a shift shows it at once',
+          (t) async {
+        current = shiftAt(const Duration(hours: 3));
+        await pumpHome(t);
+        expect(dayLabel, findsOneWidget);
+      });
+
+      testWidgets('on the Day scene it is the same whether idle or running',
+          (t) async {
+        await pumpHome(t);
+        final idleTop = t.getTopLeft(arrow(0));
+        final idleLabel = t.getCenter(dayLabel);
+
+        emit(shiftAt(const Duration(hours: 1)));
+        await play(t, const Duration(seconds: 4));
+        expect(t.getTopLeft(arrow(0)), idleTop); // not moved by the shift
+        expect(t.getCenter(dayLabel), idleLabel);
+      });
+
+      testWidgets('Night: three arrows and "shift", with or without a shift',
+          (t) async {
+        await pumpHome(t); // idle
+        await swipeUp(t);
+        expect(nightLabel, findsOneWidget);
+        for (var i = 0; i < 3; i++) {
+          expect(nightArrow(i), findsOneWidget);
+        }
+        expect(nightArrow(3), findsNothing);
+        expect(dayLabel, findsNothing);
+        expect(arrow(0), findsNothing);
+      });
+
+      testWidgets('Night: the arrows keep sliding, in the same 2 s loop as Day',
+          (t) async {
+        await pumpHome(t);
+        await swipeUp(t);
+        double opacity(int i) => t
+            .widget<Opacity>(find.descendant(
+                of: nightArrow(i), matching: find.byType(Opacity)))
+            .opacity;
+        final seen = <List<double>>[];
+        for (var i = 0; i < 14; i++) {
+          await play(t, const Duration(milliseconds: 250));
+          seen.add([for (var a = 0; a < 3; a++) opacity(a)]);
+        }
+        // They do move...
+        expect(seen.toSet().length, greaterThan(3));
+        // ...and every value is a valid opacity. (Which arrow is bright when
+        // is covered exactly by the unit tests.)
+        for (final s in seen) {
+          for (final v in s) {
+            expect(v, inInclusiveRange(0.0, 1.0));
+          }
+        }
+      });
+
+      testWidgets('a running shift: Night has its own hint, never both',
+          (t) async {
+        current = shiftAt(const Duration(hours: 1));
+        await pumpHome(t);
+        expect(dayLabel, findsOneWidget);
+
+        await swipeUp(t);
+        expect(nightLabel, findsOneWidget);
+        expect(dayLabel, findsNothing);
+        expect(arrow(1), findsNothing);
+      });
+
+      testWidgets('the arrows slide: the bright one goes top, bottom, middle '
+          'in a 2 s loop', (t) async {
+        current = shiftAt(const Duration(hours: 1));
+        await pumpHome(t);
+        double opacity(int i) => t
+            .widget<Opacity>(find.descendant(
+                of: arrow(i), matching: find.byType(Opacity)))
+            .opacity;
+
+        // The start of the loop: the top arrow is brightest, the bottom one
+        // the faintest.
+        await play(t, const Duration(milliseconds: 50));
+        expect(opacity(0), greaterThan(opacity(1)));
+        expect(opacity(1), greaterThan(opacity(2)));
+
+        // 41 % of the loop (0.82 s): now the BOTTOM arrow is brightest.
+        await play(t, const Duration(milliseconds: 800));
+        expect(opacity(2), greaterThan(opacity(0)));
+        expect(opacity(2), greaterThan(opacity(1)));
+
+        // 67 % (1.35 s): the MIDDLE one.
+        await play(t, const Duration(milliseconds: 500));
+        expect(opacity(1), greaterThan(opacity(0)));
+        expect(opacity(1), greaterThan(opacity(2)));
+
+        for (var i = 0; i < 3; i++) {
+          expect(opacity(i), inInclusiveRange(0.0, 1.0));
+        }
+      });
+
+      testWidgets('it is only decoration: no touches, hidden from screen '
+          'readers, and a swipe that starts on it still works', (t) async {
+        current = shiftAt(const Duration(hours: 1));
+        await pumpHome(t);
+        expect(find.ancestor(of: dayLabel, matching: find.byType(IgnorePointer)),
+            findsWidgets);
+        expect(
+            find.ancestor(of: dayLabel, matching: find.byType(ExcludeSemantics)),
+            findsWidgets);
+
+        // Start the swipe right on the arrows.
+        final g = await t.startGesture(t.getCenter(arrow(1)));
+        await g.moveBy(const Offset(0, -30));
+        await g.moveBy(const Offset(0, -100));
+        await g.up();
+        await play(t, const Duration(milliseconds: 1600));
+        expect(nightLabel, findsOneWidget);
+      });
+
+      testWidgets('Figma\'s place for the arrows and their label, anchored to '
+          'the bottom like the Earth', (t) async {
+        current = shiftAt(const Duration(hours: 1));
+        await pumpHome(t); // 388 × 764: Figma's own frame
+
+        // Figma: three 33.5 × 13.2 arrows, 10 px apart from (177.25, 471.25);
+        // "statistics" with its middle at (194, 516); both raised by `lift`.
+        for (var i = 0; i < 3; i++) {
+          final topLeft = t.getTopLeft(arrow(i));
+          expect(topLeft.dx, closeTo(177.25, 0.5), reason: 'arrow $i');
+          expect(topLeft.dy, closeTo(471.25 - lift + 10 * i, 0.5),
+              reason: 'arrow $i');
+          expect(t.getSize(arrow(i)).width, closeTo(33.5, 0.1));
+          expect(t.getSize(arrow(i)).height, closeTo(13.2, 0.1));
+        }
+        expect(t.getCenter(dayLabel).dx, closeTo(194, 1));
+        expect(t.getCenter(dayLabel).dy, closeTo(516 - lift, 1));
+
+        // Anchored to the bottom, like the Earth: on a taller phone they move
+        // down by the extra height, on a shorter one up, so they always keep
+        // their distance from the Earth.
+        await resize(t, 900);
+        expect(t.getTopLeft(arrow(0)).dy, closeTo(471.25 - lift + 136, 0.5));
+        expect(t.getCenter(dayLabel).dy, closeTo(516 - lift + 136, 1));
+        await resize(t, 700);
+        expect(t.getTopLeft(arrow(2)).dy, closeTo(491.25 - lift - 64, 0.5));
+        expect(t.getCenter(dayLabel).dy, closeTo(516 - lift - 64, 1));
+      });
+
+      testWidgets('it sits higher than Figma has it (the lift), clear of the '
+          'ring\'s caption', (t) async {
+        expect(lift, greaterThan(0));
+        current = shiftAt(const Duration(hours: 1));
+        await pumpHome(t);
+        // The label ends well above the caption on the ring (y ≈ 578 at this
+        // size) and the arrows start below the End shift countdown (< 500).
+        expect(t.getBottomLeft(dayLabel).dy, lessThan(578 - lift));
+      });
+
+      testWidgets('the Day and Night sliders are at the SAME position, arrows '
+          'and label together', (t) async {
+        await pumpHome(t);
+        final day = [
+          for (var i = 0; i < 3; i++) t.getTopLeft(arrow(i)),
+          t.getCenter(dayLabel),
+        ];
+        await swipeUp(t);
+        final night = [
+          for (var i = 0; i < 3; i++) t.getTopLeft(nightArrow(i)),
+          t.getCenter(nightLabel),
+        ];
+        for (var i = 0; i < day.length; i++) {
+          expect(night[i].dx, closeTo(day[i].dx, 0.01), reason: 'item $i');
+          expect(night[i].dy, closeTo(day[i].dy, 0.01), reason: 'item $i');
+        }
+      });
+
+      testWidgets('Night: Figma\'s place for the arrows and "shift", turned '
+          'over, raised by the lift', (t) async {
+        await pumpHome(t); // 388 × 764: Figma's own frame
+        await swipeUp(t);
+
+        // The same place as the Day slider (arrows and label together): arrows from (177.25, 471.25), 10 px apart; "shift" with its
+        // middle at (194, 516); both raised by `lift`.
+        for (var i = 0; i < 3; i++) {
+          final topLeft = t.getTopLeft(nightArrow(i));
+          expect(topLeft.dx, closeTo(177.25, 0.5), reason: 'arrow $i');
+          expect(topLeft.dy, closeTo(471.25 - lift + 10 * i, 0.5),
+              reason: 'arrow $i');
+        }
+        expect(t.getCenter(nightLabel).dx, closeTo(194, 1));
+        expect(t.getCenter(nightLabel).dy, closeTo(516 - lift, 1));
+
+        // Pointing down: the arrow is turned half a turn.
+        final turn = t
+            .widget<Transform>(find
+                .descendant(of: nightArrow(0), matching: find.byType(Transform))
+                .first)
+            .transform;
+        expect(turn.storage[0], closeTo(-1, 1e-6)); // cos(180°)
+        expect(turn.storage[5], closeTo(-1, 1e-6));
+      });
+
+      testWidgets('Day arrows point up: not turned', (t) async {
+        current = shiftAt(const Duration(hours: 1));
+        await pumpHome(t);
+        final turn = t
+            .widget<Transform>(find
+                .descendant(of: arrow(0), matching: find.byType(Transform))
+                .first)
+            .transform;
+        expect(turn.storage[0], closeTo(1, 1e-6));
+        expect(turn.storage[5], closeTo(1, 1e-6));
+      });
+
+      testWidgets('it uses the exported art', (t) async {
+        current = shiftAt(const Duration(hours: 1));
+        await pumpHome(t);
+        Set<String> art() => t
+            .widgetList<SvgPicture>(find.byType(SvgPicture))
+            .map((w) => w.bytesLoader)
+            .whereType<SvgAssetLoader>()
+            .map((l) => l.assetName)
+            .toSet();
+
+        // Day: Figma's sliding arrow, and nothing of the old strips.
+        expect(art(), {'assets/icons/sliding_arrow.svg'});
+        await swipeUp(t);
+        // Night: the same arrow, turned over.
+        expect(art(), {'assets/icons/sliding_arrow.svg'});
+        expect(nightArrow(0), findsOneWidget);
       });
     });
 

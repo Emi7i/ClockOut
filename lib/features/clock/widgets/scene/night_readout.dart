@@ -67,7 +67,9 @@ class _Spot {
 const _spots = {
   NightBody.vacation: _Spot(199.5, 679, 249, AppColors.vacationPink),
   NightBody.remote: _Spot(199.5, 673, 249, AppColors.remotePurple),
-  NightBody.bonus: _Spot(200, 668.5, 222, AppColors.bonusGreen),
+  // Figma's text box is 222 wide for 24 px; at 32 px "2 hours 3 minutes" needs
+  // more, so the box is wider (same centre) and the figure stays on one line.
+  NightBody.bonus: _Spot(200, 668.5, 340, AppColors.bonusGreen),
 };
 
 /// One body's text, centred on its spot.
@@ -94,10 +96,9 @@ class _StatBlock extends StatelessWidget {
     final s = layout.s;
 
     final title = AppTextStyles.statTitle.copyWith(fontSize: s(32));
-    final value = (body == NightBody.bonus
-            ? AppTextStyles.statBonusValue.copyWith(fontSize: s(24))
-            : title)
-        .copyWith(color: spot.color);
+    // The figure is the same size as its title ("Bonus earned:" and "2 hours 3
+    // minutes" are both 32).
+    final value = title.copyWith(color: spot.color);
 
     return Stack(
       children: [

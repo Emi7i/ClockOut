@@ -22,6 +22,7 @@ import '../widgets/scene/scene_timeline.dart';
 import '../widgets/scene/shift_clock.dart';
 import '../widgets/scene/shift_layer.dart';
 import '../widgets/scene/shift_panel.dart';
+import '../widgets/scene/swipe_hint.dart';
 import '../widgets/scene/ufo_pose.dart';
 
 /// ─────────────────────────────────────────────────────────────
@@ -420,6 +421,17 @@ class _HomeScreenState extends State<HomeScreen>
                     onStopAlarm: _stopAlarm,
                     onEndShift: _endShift,
                   ),
+                ),
+              ),
+              // The "swipe up / down" hints: decoration only, the swiping is
+              // [SceneSwipe]'s. Always there: the Day one on the Day scene
+              // (shift or not), the Night one on the Night scene.
+              Positioned.fill(
+                child: SwipeHints(
+                  scene: _progress,
+                  intro: _intro,
+                  lap: _loop,
+                  ufoLapping: () => _loopFromAngle != null,
                 ),
               ),
               Positioned.fill(

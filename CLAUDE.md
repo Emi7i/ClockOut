@@ -57,7 +57,7 @@ until they are redone (they now share the new fonts).
 
 Cats and icons are SVG (rendered with `flutter_svg`). The home scene's art is
 transparent PNGs in `assets/home/`, one per independently animating layer
-(stars are ONE image). Orbit lines are vector paths drawn in code. Don't cling
+(stars are ONE image, exported at 3x: 1164 × 1725 px, placed in a 388 × 575 box in `scene_backdrop.dart`; if you re-export it at another size, change the box height there). Orbit lines are vector paths drawn in code. Don't cling
 to Figma: tune values in code, in the one place noted below.
 
 ## Business rules
@@ -192,20 +192,25 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
     The two buttons use the exported art in `assets/buttons/` (3x PNGs with
     border and corners; the label is a real `Text`). The End shift / Stop
     alarm sign is **not** scaled.
-  - **Positions on both screens are plain design-pixel coordinates (the
-    388×764 frame), anchored to the bottom** (`SceneLayout.place(...,
-    bottomAnchored: true)`, constants at the top of `_RunningScreen` and
-    `_SignScreen`), like the Earth, the Night text and the caption: on a taller
-    phone the screen keeps its distance from the Earth and the extra room goes
-    above it, on a shorter one it moves up with the Earth **but never above
-    the top bar**: `SceneLayout.keepBelow(floor, designTop:)` raises the shift
-    just enough, the floor being the status bar + `AppDimensions.topBarHeight`
-    (76, a test checks it against the real bar) + `ShiftPanel.topBarGap`. The
-    sign does not jump when the button above it fades. On a very short phone
-    (360×640) the countdown then sits just above the caption. No offset formulas:
-    to move something, change its coordinate. Things tied to another thing
-    (the caption to the ring, the "Change start time" button to the sign)
-    stay computed from it.
+  - **Each of these screens looks the same on every phone.** Its positions are
+    plain design-pixel coordinates as they look on the **reference phone** (the
+    one they were tuned on by eye: a Samsung Galaxy A55, 384×832 dp,
+    `SceneLayout.referencePhoneWidth/Height`), constants at the top of
+    `_RunningScreen` and `_SignScreen`. The screen is ONE BLOCK: its top edge
+    sits at the same **share of the screen's height** as on the reference phone
+    (`SceneLayout.followingHeight(designTop:)`, applied by placing things with
+    `bottomAnchored: true`), so a taller phone puts it proportionally lower and
+    a shorter one higher, and its things keep their places relative to each
+    other (only scaled by the width, so the "Change start time" button keeps its
+    gap to the sign). On the reference phone the shift is exactly 0. It also
+    **never rises above the top bar**: `SceneLayout.keepBelow(floor, designTop:)`,
+    the floor being the status bar + `AppDimensions.topBarHeight` (76, a test
+    checks it against the real bar) + `ShiftPanel.topBarGap`. The sign does not
+    jump when the button above it fades. No offset formulas: to move something,
+    change its coordinate. (The Earth, the Night text and the caption stay
+    anchored to the bottom, and the Start Shift card to the top, as before; the
+    caption is tied to the ring.) If these screens look off on another phone,
+    tune `referencePhoneHeight`, or the coordinates.
   - *over* (8 h done, nothing ringing): the glass "End shift" sign and "Next
     alarm in 30 min 15sec" (this whole screen, ringing too, sits lower than
     in Figma), with the same "Change start time"
@@ -221,6 +226,32 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   tab to the front (closes the calendar and Settings). Each text line is placed
   at its Figma position because Figma's line spacing for Iceland differs from
   Flutter's.
+- **Swipe hints = Figma's "sliding arrows" (`swipe_hint.dart` `SwipeHints`,
+  `sliding_arrows.dart` `SlidingArrows`):** three small chevrons stacked above
+  the Earth, centred, whose brightness slides in a loop (`arrowOpacity`:
+  Figma's keyframe times, its opacities rounded to the nearest 5 %, the
+  `cubic-bezier(.37,0,.63,1)` ease), with a word under them in Iceland 16,
+  white at 60 %. Decoration only, never touched (`IgnorePointer`, hidden from
+  screen readers; the swiping is `SceneSwipe`'s). **Day, always** (Figma
+  `94:2730`): arrows pointing up and "statistics", 2 s loop, shown only while the
+  UFO is PARKED: on the idle screen (above the Start Shift card) and on the
+  running-shift screens (landed). It hides from the tap on Start Shift until
+  the UFO has landed and the timer is there, and from End shift (the lap, then
+  the UFO flying home) until the Start Shift card is back
+  (`ShiftTimeline.dayHintFade` from the intro, plus a lap flag); it also goes
+  with the Day scene. **Night** (Figma `3:3`): the same arrow turned over (pointing down)
+  and "shift": Day's animation turned a half turn (same wave, timing and 2 s loop;
+  each arrow plays its opposite's part), so the light travels DOWN (top, middle,
+  bottom) where on Day it travels UP; Figma's own Night wave (padded to 3.5 s
+  with a rest) is not used. With the Night bodies (also with no shift). One art file, `assets/icons/sliding_arrow.svg` (the
+  transparency is in the file). Both sets sit at Figma's Day position raised by
+  `SlidingArrows.liftUp` (20 design px, one constant), and Night uses the Day
+  slider's exact position (arrows and label together; Figma has Night 4 px
+  right and 6 px lower), anchored to the bottom
+  like the Earth and the caption (388×764 frame), so they keep their distance
+  from the Earth on every phone; on a very short 16:9 phone there is no room
+  for them between the Start Shift card or the End shift countdown and the
+  Earth.
 - **Debug (debug builds, shift active only):** a ×1/×`debugTimeScale` toggle
   for the UFO's orbit (the timer and alarms keep real time; to preview the
   shift-over state use "Change start time" ≥ 8 h ago).
@@ -231,7 +262,7 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   Figma "Home – Night") is plain Iceland 32, no card, one block per body at its
   own spot, cross-fading on selection, with the number in the cat colour:
   "Vacation days: 14/22" and "Remote: 1/1 left this week" (both left/total),
-  "Bonus earned: 2 hours 3 minutes" (the **time-bank balance**, minus sign when
+  "Bonus earned: 2 hours 3 minutes" (both lines Iceland 32; the **time-bank balance**, minus sign when
   overdrawn; not `totalBonusEarned`). Wording lives in `night_readout_text.dart`.
   Track math is pure Dart in
   `domain/tracks/`: vacation progress = share used; remote 0 = available /

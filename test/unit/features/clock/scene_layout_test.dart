@@ -25,6 +25,74 @@ void main() {
     });
   });
 
+  group('followingHeight: a block at the same share of the screen height', () {
+    // The top of the block, at design y 190, as a share of the screen height.
+    double share(Size size, {double designTop = 190}) {
+      final l = SceneLayout(size).followingHeight(designTop: designTop);
+      return l.rect(0, designTop, 10, 10, bottomAnchored: true).top / size.height;
+    }
+
+    test('the reference phone is a Galaxy A55: 384 × 832 dp', () {
+      expect(SceneLayout.referencePhoneWidth, 384);
+      expect(SceneLayout.referencePhoneHeight, 832);
+      // 76.7 design pixels taller than Figma's 764.
+      expect(SceneLayout.referenceDesignHeight, closeTo(840.667, 0.001));
+    });
+
+    test('on the reference phone itself nothing is shifted at all', () {
+      final l = SceneLayout(const Size(384, 832)).followingHeight(designTop: 190);
+      expect(l.bottomShift, closeTo(0, 1e-9));
+      // So a coordinate lands exactly where it was tuned (× the scale).
+      expect(l.rect(0, 227.586, 10, 10, bottomAnchored: true).top,
+          closeTo(227.586 * 384 / 388, 1e-9));
+    });
+
+    test('on every phone the block\'s top is the SAME SHARE of the height', () {
+      final onReference = share(const Size(384, 832));
+      expect(onReference, closeTo(190 / SceneLayout.referenceDesignHeight, 1e-9));
+      for (final size in const [
+        Size(360, 640), // an old 16:9 phone
+        Size(360, 780),
+        Size(384, 832), // the reference
+        Size(393, 852),
+        Size(412, 915), // a tall one
+        Size(430, 932),
+        Size(388, 764), // Figma's frame
+      ]) {
+        expect(share(size), closeTo(onReference, 1e-9), reason: '$size');
+      }
+    });
+
+    test('a taller phone puts it lower, a shorter one higher', () {
+      double top(double h) => SceneLayout(Size(384, h))
+          .followingHeight(designTop: 190)
+          .rect(0, 190, 10, 10, bottomAnchored: true)
+          .top;
+      expect(top(900), greaterThan(top(832)));
+      expect(top(832), greaterThan(top(700)));
+    });
+
+    test('the block keeps its shape: its gaps are only scaled by the width',
+        () {
+      for (final size in const [Size(360, 640), Size(412, 915), Size(384, 832)]) {
+        final l = SceneLayout(size).followingHeight(designTop: 190);
+        final a = l.rect(0, 190, 10, 10, bottomAnchored: true).top;
+        final b = l.rect(0, 430, 10, 10, bottomAnchored: true).top;
+        expect(b - a, closeTo(240 * l.scale, 1e-9), reason: '$size');
+      }
+    });
+
+    test('keeps the scale and the size, and works with keepBelow', () {
+      final base = SceneLayout(const Size(384, 560));
+      final r = base.followingHeight(designTop: 190);
+      expect(r.scale, base.scale);
+      expect(r.size, base.size);
+      // A short phone: its natural top is above a floor of 200, so it stops there.
+      final k = r.keepBelow(200, designTop: 190);
+      expect(k.rect(0, 190, 10, 10, bottomAnchored: true).top, closeTo(200, 1e-9));
+    });
+  });
+
   group('keepBelow: never rise above a floor', () {
     test('a phone with room is not changed at all', () {
       final l = SceneLayout(const Size(388, 900));

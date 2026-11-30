@@ -53,6 +53,11 @@ class AppConstants {
   static const Duration captionDotsLoop = Duration(milliseconds: 1600);
   static const Duration captionChangeFade = Duration(milliseconds: 300);
 
+  /// One loop of the "sliding arrows" (Day "statistics" and Night "shift"): the
+  /// bright arrow sliding up and down (Figma: 2 s; Night's Figma loop is 3.5 s
+  /// but ends in a rest, which is left out so it loops at once).
+  static const Duration slidingArrowsLoop = Duration(milliseconds: 2000);
+
   /// Vertical swipe distance (px, after the touch slop) that counts as a
   /// deliberate swipe. Only the direction matters, not speed or length.
   static const double sceneSwipeMinDistance = 24;

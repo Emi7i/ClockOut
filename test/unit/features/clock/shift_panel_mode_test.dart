@@ -47,4 +47,39 @@ void main() {
       expect(ShiftTimeline.panelFade(1), 1);
     });
   });
+
+  group('the Day swipe hint shows only while the UFO is parked', () {
+    test('visible with the UFO above the Start Shift card (intro 0)', () {
+      expect(ShiftTimeline.dayHintFade(0), 1);
+    });
+
+    test('gone as soon as it takes off, and all the way until it has landed',
+        () {
+      expect(ShiftTimeline.dayHintFade(ShiftTimeline.restedBelow), 0);
+      for (final t in [0.1, 0.3, 0.5, 0.7, ShiftTimeline.settledAt]) {
+        expect(ShiftTimeline.dayHintFade(t), 0, reason: 'intro at $t');
+      }
+    });
+
+    test('back once it has landed (the timer and buttons are there)', () {
+      expect(ShiftTimeline.dayHintFade(0.93), inExclusiveRange(0, 1));
+      expect(ShiftTimeline.dayHintFade(1), 1);
+    });
+
+    test('flying home (the intro in reverse) mirrors it: gone until the '
+        'Start Shift card is back, then fades in', () {
+      expect(ShiftTimeline.dayHintFade(ShiftTimeline.settledAt), 0);
+      expect(ShiftTimeline.dayHintFade(0.4), 0);
+      expect(ShiftTimeline.dayHintFade(0.04), inExclusiveRange(0, 1));
+      expect(ShiftTimeline.dayHintFade(0), 1);
+    });
+
+    test('restFade is 1 at rest and falls to 0 over the first 5 % of the intro',
+        () {
+      expect(ShiftTimeline.restFade(0), 1);
+      expect(ShiftTimeline.restFade(0.025), closeTo(0.5, 1e-9));
+      expect(ShiftTimeline.restFade(0.05), 0);
+      expect(ShiftTimeline.restFade(1), 0);
+    });
+  });
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// One keyframe of a Figma timeline. [ease] shapes the segment that STARTS
@@ -212,4 +214,19 @@ abstract final class ShiftTimeline {
   /// Opacity of the running-shift panel (timer, buttons, End shift / Stop
   /// alarm card): 0 until the UFO has landed, 1 once the intro is over.
   static double panelFade(double t) => sampleTrack(_panel, t);
+
+  /// How close to the start of the intro (0 = the UFO parked above the Start
+  /// Shift card) the card is back and the Day swipe hint may show again.
+  static const double restedBelow = 0.05;
+
+  /// Opacity of the Day swipe hint's "UFO at rest" half: 1 with the UFO parked
+  /// above the Start Shift card (intro 0), gone as soon as it takes off
+  /// ([restedBelow] of the intro), and back as it settles home again.
+  static double restFade(double t) => (1 - t / restedBelow).clamp(0.0, 1.0);
+
+  /// Opacity of the Day swipe hint from the intro alone: visible when the UFO
+  /// is parked at either end (above the card, or landed on the ring: the
+  /// running-shift screens), hidden while it flies in or home. (The clock-out
+  /// lap is not in the intro; `SwipeHints` hides the hint for it separately.)
+  static double dayHintFade(double t) => math.max(restFade(t), panelFade(t));
 }

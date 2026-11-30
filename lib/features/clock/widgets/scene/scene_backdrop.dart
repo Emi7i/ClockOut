@@ -80,8 +80,8 @@ class SceneBackdrop extends StatelessWidget {
             bottomAnchored: true,
             child: _fade(
                 SceneTimeline.atmosphereOpacity(p), _img('atmosphere.png'))),
-        // Star field: ONE image
-        l.place(0, 13.7, 388, 583,
+        // Star field: ONE image (exported at 3x: 1164 × 1725 px)
+        l.place(0, 13.7, 388, 575,
             child: _fade(SceneTimeline.starsOpacity(p), _img('stars.png'))),
         // Aurora appears with the night reveal
         l.place(0, 543, 388, 159,

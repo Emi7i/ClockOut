@@ -72,6 +72,15 @@ abstract final class AppTextStyles {
     color: Color(0xFFFFFFFF),
   );
 
+  /// The label beside the swipe hint's chevrons. Figma: Iceland 16, white at
+  /// 62 %, rounded to 60 % (design px; scaled where it is used).
+  static const TextStyle swipeHint = TextStyle(
+    decoration: TextDecoration.none,
+    fontFamily: _titleFont,
+    fontSize: 16,
+    color: Color(0x99FFFFFF),
+  );
+
   /// Short label under a Night body (Vacation / Remote / Bonus).
   static const TextStyle trackLabel = TextStyle(
     decoration: TextDecoration.none,
@@ -89,16 +98,6 @@ abstract final class AppTextStyles {
     decoration: TextDecoration.none,
     fontFamily: _titleFont,
     fontSize: 32,
-    height: 1.1761,
-    color: Color(0xFFFFFFFF),
-  );
-
-  /// The bonus figure under "Bonus earned:" ("2 hours 3 minutes"): same face,
-  /// 24 px.
-  static const TextStyle statBonusValue = TextStyle(
-    decoration: TextDecoration.none,
-    fontFamily: _titleFont,
-    fontSize: 24,
     height: 1.1761,
     color: Color(0xFFFFFFFF),
   );
