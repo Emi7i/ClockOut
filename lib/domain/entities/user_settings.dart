@@ -22,12 +22,17 @@ class UserSettings {
   /// left/total" total).
   final int annualVacationDays;
 
+  /// Remote days the user gets each week, Sunday to Saturday (the Night
+  /// "Remote: left/total" total).
+  final int remoteDaysPerWeek;
+
   const UserSettings({
     required this.accentColorHex,
     required this.is12HourFormat,
     required this.alarmDelayMinutes,
     this.recentAccentColors = const [],
     this.annualVacationDays = AppConstants.annualVacationDays,
+    this.remoteDaysPerWeek = AppConstants.remoteDaysPerWeek,
   });
 
   UserSettings copyWith({
@@ -36,6 +41,7 @@ class UserSettings {
     int? alarmDelayMinutes,
     List<int>? recentAccentColors,
     int? annualVacationDays,
+    int? remoteDaysPerWeek,
   }) {
     return UserSettings(
       accentColorHex: accentColorHex ?? this.accentColorHex,
@@ -43,6 +49,7 @@ class UserSettings {
       alarmDelayMinutes: alarmDelayMinutes ?? this.alarmDelayMinutes,
       recentAccentColors: recentAccentColors ?? this.recentAccentColors,
       annualVacationDays: annualVacationDays ?? this.annualVacationDays,
+      remoteDaysPerWeek: remoteDaysPerWeek ?? this.remoteDaysPerWeek,
     );
   }
 }

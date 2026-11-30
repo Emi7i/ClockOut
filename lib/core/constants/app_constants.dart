@@ -20,6 +20,15 @@ class AppConstants {
   static const int minAnnualVacationDays = 1;
   static const int maxAnnualVacationDays = 60;
 
+  /// Remote days a week (Sunday to Saturday) until the user changes it in
+  /// Settings (`UserSettings.remoteDaysPerWeek`).
+  static const int remoteDaysPerWeek = 1;
+
+  /// The least and the most remote days a week the Settings dialog offers.
+  /// Zero means no remote days.
+  static const int minRemoteDaysPerWeek = 0;
+  static const int maxRemoteDaysPerWeek = 7;
+
   /// Bonus hours that pay for one vacation day taken from the bank: the length
   /// of one lap of the Night moon, and what "N days ready" counts in.
   static const Duration bonusPerVacationDay = Duration(hours: 8);

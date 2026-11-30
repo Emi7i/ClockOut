@@ -8,6 +8,7 @@ import 'package:clock_app/features/settings/bloc/bank_balance_cubit.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
 import 'package:clock_app/features/settings/screens/settings_screen.dart';
 import 'package:clock_app/features/settings/widgets/day_count_editor.dart';
+import 'package:clock_app/features/settings/widgets/settings_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +43,7 @@ void main() {
     Size size = const Size(360, 740),
     bool is12Hour = true,
     int vacationDays = 22,
+    int remoteDays = 1,
     // The bonus balance; `null` = not read yet.
     Duration? bank = const Duration(hours: 2, minutes: 3),
   }) async {
@@ -74,6 +76,7 @@ void main() {
       is12HourFormat: is12Hour,
       alarmDelayMinutes: 15,
       annualVacationDays: vacationDays,
+      remoteDaysPerWeek: remoteDays,
     ));
     when(() => logsBloc.state).thenReturn(const LogsLoading());
     bankCubit = _MockBankCubit();
@@ -113,13 +116,6 @@ void main() {
       // The current values sit at the right of their rows.
       expect(find.text('12h'), findsOneWidget);
       expect(find.text('+ 15m'), findsOneWidget);
-      expect(find.text('2h 3m'), findsOneWidget);
-    });
-
-    testWidgets('the bonus row shows an overdrawn balance with a minus',
-        (tester) async {
-      await pumpSettings(tester, bank: const Duration(minutes: -90));
-      expect(find.text('−1h 30m'), findsOneWidget);
     });
 
     testWidgets('has no bottom nav bar', (tester) async {
@@ -162,113 +158,134 @@ void main() {
       // The delete button stays reachable at the bottom.
       expect(find.text('Delete all Logs'), findsOneWidget);
     });
-
-    testWidgets('a long overdrawn balance fits beside its label on a narrow '
-        'phone', (tester) async {
-      await pumpSettings(
-        tester,
-        size: const Size(320, 640),
-        bank: const Duration(hours: -123, minutes: -45),
-      );
-      expect(find.text('−123h 45m'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
   });
 
-  group('the vacation days per year dialog', () {
-    Future<void> openDialog(WidgetTester tester) async {
-      // On a small phone the row is below the fold.
-      final row = find.byIcon(Icons.beach_access_outlined);
-      await tester.ensureVisible(row);
-      await tester.pump();
-      await tester.tap(row);
-      await tester.pumpAndSettle();
-    }
+  // The vacation and the remote dialogs are the same editor with other limits
+  // and another event; both get the same behaviour tests.
+  void dayCountDialogTests<E extends SettingsEvent>({
+    required String name,
+    required IconData icon,
+    required int min,
+    required int max,
+    required int start,
+    required int Function(E) daysOf,
+    required Future<void> Function(WidgetTester, {Size size, int days}) pump,
+  }) {
+    group('the $name dialog', () {
+      Future<void> openDialog(WidgetTester tester) async {
+        // On a small phone the row is below the fold.
+        final row = find.byIcon(icon);
+        await tester.ensureVisible(row);
+        await tester.pump();
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+      }
 
-    Future<int> setAndRead(WidgetTester tester) async {
-      await tester.tap(find.text('Set'));
-      await tester.pumpAndSettle();
-      return verify(() => settingsBloc
-              .add(captureAny(that: isA<VacationDaysChanged>())))
-          .captured
-          .whereType<VacationDaysChanged>()
-          .single
-          .days;
-    }
+      Future<int> setAndRead(WidgetTester tester) async {
+        await tester.tap(find.text('Set'));
+        await tester.pumpAndSettle();
+        return daysOf(verify(() =>
+                settingsBloc.add(captureAny(that: isA<E>()))).captured
+            .whereType<E>()
+            .single);
+      }
 
-    testWidgets('+ and - change it one day at a time; Set sends the number',
-        (tester) async {
-      await pumpSettings(tester, vacationDays: 22);
-      await openDialog(tester);
+      testWidgets('+ and - change it one day at a time; Set sends the number',
+          (tester) async {
+        await pump(tester, days: start);
+        await openDialog(tester);
 
-      await tester.tap(find.bySemanticsLabel('One day more'));
-      await tester.tap(find.bySemanticsLabel('One day more'));
-      await tester.tap(find.bySemanticsLabel('One day less'));
-      await tester.pump();
+        await tester.tap(find.bySemanticsLabel('One day more'));
+        await tester.tap(find.bySemanticsLabel('One day more'));
+        await tester.tap(find.bySemanticsLabel('One day less'));
+        await tester.pump();
 
-      expect(await setAndRead(tester), 23);
+        expect(await setAndRead(tester), start + 1);
+      });
+
+      testWidgets('the slider picks a number too', (tester) async {
+        await pump(tester, days: start);
+        await openDialog(tester);
+
+        final box = tester.getRect(find.byType(Slider));
+        // Right end of the track = the most days.
+        await tester.tapAt(Offset(box.right - 1, box.center.dy));
+        await tester.pump();
+
+        expect(await setAndRead(tester), max);
+      });
+
+      testWidgets('Cancel sends nothing', (tester) async {
+        await pump(tester, days: start);
+        await openDialog(tester);
+        await tester.tap(find.bySemanticsLabel('One day more'));
+        await tester.pump();
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        verifyNever(() => settingsBloc.add(any(that: isA<E>())));
+      });
+
+      testWidgets('Set with nothing changed sends the number it opened on',
+          (tester) async {
+        await pump(tester, days: start);
+        await openDialog(tester);
+        expect(await setAndRead(tester), start);
+      });
+
+      testWidgets('the buttons stop at the lowest number', (tester) async {
+        await pump(tester, days: min);
+        await openDialog(tester);
+        await tester.tap(find.bySemanticsLabel('One day less'));
+        await tester.pump();
+        expect(await setAndRead(tester), min);
+      });
+
+      testWidgets('the buttons stop at the highest number', (tester) async {
+        await pump(tester, days: max);
+        await openDialog(tester);
+        await tester.tap(find.bySemanticsLabel('One day more'));
+        await tester.pump();
+        expect(await setAndRead(tester), max);
+      });
+
+      testWidgets('it fits a narrow phone', (tester) async {
+        await pump(tester, size: const Size(320, 480), days: max);
+        await openDialog(tester);
+        expect(find.byType(DayCountEditor), findsOneWidget); // it opened
+        expect(tester.takeException(), isNull);
+      });
     });
+  }
 
-    testWidgets('the slider picks a number too', (tester) async {
-      await pumpSettings(tester, vacationDays: 22);
-      await openDialog(tester);
+  dayCountDialogTests<VacationDaysChanged>(
+    name: 'vacation days per year',
+    icon: Icons.beach_access_outlined,
+    min: AppConstants.minAnnualVacationDays,
+    max: AppConstants.maxAnnualVacationDays,
+    start: 22,
+    daysOf: (e) => e.days,
+    pump: (tester, {size = const Size(360, 740), days = 22}) =>
+        pumpSettings(tester, size: size, vacationDays: days),
+  );
 
-      final box = tester.getRect(find.byType(Slider));
-      // Right end of the track = the most days.
-      await tester.tapAt(Offset(box.right - 1, box.center.dy));
-      await tester.pump();
-
-      expect(await setAndRead(tester), AppConstants.maxAnnualVacationDays);
-    });
-
-    testWidgets('Cancel sends nothing', (tester) async {
-      await pumpSettings(tester, vacationDays: 22);
-      await openDialog(tester);
-      await tester.tap(find.bySemanticsLabel('One day more'));
-      await tester.pump();
-
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      verifyNever(
-          () => settingsBloc.add(any(that: isA<VacationDaysChanged>())));
-    });
-
-    testWidgets('Set with nothing changed sends the number it opened on',
-        (tester) async {
-      await pumpSettings(tester, vacationDays: 25);
-      await openDialog(tester);
-      expect(await setAndRead(tester), 25);
-    });
-
-    testWidgets('the buttons stop at the lowest number', (tester) async {
-      await pumpSettings(
-          tester, vacationDays: AppConstants.minAnnualVacationDays);
-      await openDialog(tester);
-      await tester.tap(find.bySemanticsLabel('One day less'));
-      await tester.pump();
-      expect(await setAndRead(tester), AppConstants.minAnnualVacationDays);
-    });
-
-    testWidgets('the buttons stop at the highest number', (tester) async {
-      await pumpSettings(
-          tester, vacationDays: AppConstants.maxAnnualVacationDays);
-      await openDialog(tester);
-      await tester.tap(find.bySemanticsLabel('One day more'));
-      await tester.pump();
-      expect(await setAndRead(tester), AppConstants.maxAnnualVacationDays);
-    });
-
-    testWidgets('it fits a narrow phone', (tester) async {
-      await pumpSettings(tester, size: const Size(320, 480), vacationDays: 60);
-      await openDialog(tester);
-      expect(find.byType(VacationDaysEditor), findsOneWidget); // it opened
-      expect(tester.takeException(), isNull);
-    });
-  });
+  dayCountDialogTests<RemoteDaysChanged>(
+    name: 'remote days per week',
+    icon: Icons.home_work_outlined,
+    min: AppConstants.minRemoteDaysPerWeek,
+    max: AppConstants.maxRemoteDaysPerWeek,
+    start: 3,
+    daysOf: (e) => e.days,
+    pump: (tester, {size = const Size(360, 740), days = 3}) =>
+        pumpSettings(tester, size: size, remoteDays: days),
+  );
 
   group('the bonus balance dialog', () {
+    // The row first asks "are you sure?"; Continue then opens the editor.
     Future<void> openDialog(WidgetTester tester) async {
       await tester.tap(find.text('Adjust bonus balance'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
     }
 
@@ -425,7 +442,73 @@ void main() {
       await tester.tap(find.text('Adjust bonus balance'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(TextField), findsNothing);
+      // Neither the warning nor the editor.
+      expect(find.byType(SettingsDialog), findsNothing);
+    });
+
+    group('the warning before it', () {
+      Future<void> tapRow(WidgetTester tester) async {
+        await tester.tap(find.text('Adjust bonus balance'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('comes first: nothing can be typed until it is confirmed',
+          (tester) async {
+        await pumpSettings(tester);
+        await tapRow(tester);
+
+        expect(find.byType(SettingsDialog), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+        verifyNever(() => bankCubit.adjustTo(any()));
+      });
+
+      testWidgets('Continue closes it and opens the editor', (tester) async {
+        await pumpSettings(tester);
+        await tapRow(tester);
+
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+
+        // Only the editor is left (two boxes), the warning is gone.
+        expect(find.byType(SettingsDialog), findsOneWidget);
+        expect(find.byType(TextField), findsNWidgets(2));
+        verifyNever(() => bankCubit.adjustTo(any()));
+      });
+
+      testWidgets('Cancel closes it and the editor never opens',
+          (tester) async {
+        await pumpSettings(tester);
+        await tapRow(tester);
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SettingsDialog), findsNothing);
+        expect(find.byType(TextField), findsNothing);
+        verifyNever(() => bankCubit.adjustTo(any()));
+      });
+
+      testWidgets('tapping outside it counts as Cancel', (tester) async {
+        await pumpSettings(tester);
+        await tapRow(tester);
+
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SettingsDialog), findsNothing);
+        expect(find.byType(TextField), findsNothing);
+      });
+
+      testWidgets('it fits a narrow phone', (tester) async {
+        await pumpSettings(tester, size: const Size(320, 480));
+        final row = find.text('Adjust bonus balance');
+        await tester.ensureVisible(row);
+        await tester.pump();
+        await tapRow(tester);
+
+        expect(find.byType(SettingsDialog), findsOneWidget); // it opened
+        expect(tester.takeException(), isNull);
+      });
     });
 
     testWidgets('it fits a narrow phone with a long overdrawn balance',

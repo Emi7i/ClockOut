@@ -102,7 +102,9 @@ to Figma: tune values in code, in the one place noted below.
   table: older databases open with every row intact and a starting balance of
   0, so the bank total never moves (`onOpen` re-creates the table if a v4
   database lacks it). Schema **v5** added `UserSettings.annual_vacation_days`
-  (default 22; older databases get 22, every other setting untouched). Day rules
+  (default 22) and `remote_days_per_week` (default 1); older databases get the
+  defaults, every other setting untouched. (The latest release is v3, so v4 and
+  v5 are unreleased and new settings columns go into the v5 step.) Day rules
   live in `domain/logs/day_rules.dart`.
 - **Counters are calculated, never stored** (`domain/stats/ledger_stats.dart`,
   `now` always passed in): vacation = the yearly allowance (the **"Vacation
@@ -110,11 +112,15 @@ to Figma: tune values in code, in the one place noted below.
   1–60; `AppConstants.annualVacationDays` is only the default) a calendar year
   minus the vacation logs dated that year (a bank-paid vacation is paid from the
   bank and does **not** use one of the days); a new allowance applies to the
-  current year at once (left = new − taken, never below 0); remote = one a
-  week (Sunday–Saturday), used up by a remote log dated in the week. The year
-  and the week are windows: January 1 gives 22 days again, Sunday gives the
-  remote day again, nothing carries over. (The 22 here and below is the default.) `totalBonusEarned` (sum of the
-  positive bonuses) is for a future Progress tab.
+  current year at once (left = new − taken, never below 0); remote = the weekly
+  allowance (the **"Remote days per week"** setting,
+  `UserSettings.remoteDaysPerWeek`, 1 until changed, 0–7; 0 = no remote days,
+  the comet sits at the end) a week (Sunday–Saturday) minus the remote logs
+  dated in the week. Nothing stops the user from logging more remote days than
+  the allowance; it only moves the counter. The year and the week are windows:
+  January 1 gives the vacation days again, Sunday gives the remote days again,
+  nothing carries over. (22 and 1 below are the defaults.) `totalBonusEarned`
+  (sum of the positive bonuses) is for a future Progress tab.
 - Manual logs are made in the calendar's **add/edit popup** (`LogEditorPopup`)
   and built with `LogEntry.manual`. Normal entries need both times (leave after
   enter) and get a computed bonus. A day that already has a log can't get
@@ -304,7 +310,8 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   (there is no Convert: the yearly vacation days are a setting). The text (`NightReadout`,
   Figma "Home – Night") is plain Iceland 32, no card, one block per body at its
   own spot, cross-fading on selection, with the number in the cat colour:
-  "Vacation days: 14/22" and "Remote: 1/1 left this week" (both left/total),
+  "Vacation days: 14/22" and "Remote: 1/1 left this week" (both left/total of
+  the user's allowances),
   "Bonus earned: 2 hours 3 minutes" (both lines Iceland 32; the **time-bank balance**, minus sign when
   overdrawn; not `totalBonusEarned`). Wording lives in `night_readout_text.dart`.
   Track math is pure Dart in
@@ -326,7 +333,7 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
 
 ### Settings (`features/settings/`)
 No Figma frame: it is dressed from the calendar and the add-log popup. Same
-layout as before (back + title, six rows, delete button at the bottom).
+layout as before (back + title, seven rows, delete button at the bottom).
 - **No bottom nav bar.** `SettingsScreen(onBack:)` is all it takes. It is a flag
   in `AppShell`, not a route, so `AppShell` wraps it in a `PopScope`: the system
   back gesture closes Settings instead of leaving the app.
@@ -337,31 +344,40 @@ layout as before (back + title, six rows, delete button at the bottom).
 - **Rows** (`SettingsRow`): black rounded rows with a hairline (`AppColors
   .border`), the icon in a `popupField` square, values at the right in the
   accent. Add a setting by adding a `SettingsRow`.
-- **Adjust bonus balance** (row between "Pick time delay" and "Fix delayed
-  alerts"): the right-hand side shows the time-bank balance in short form
-  (`DurationFormatter.balanceShort`: "2h 3m", "−1h 30m"). The dialog sets the
+- **Adjust bonus balance** (row between "Pick time delay" and "Vacation days
+  per year"): the row shows **no value** on the right. Tapping it first opens a
+  warning dialog ("Changing this will change your current balance. Are you sure
+  you want to continue?", Cancel / Continue); only Continue opens the dialog
+  below (`SettingsScreen._adjustBonusBalance`, which opens the editor after the
+  warning has closed; nothing happens while the balance is still being read).
+  The dialog sets the
   balance the user WANTS, not a change (`AdjustBankUseCase`): a Bonus /
   Overdrawn switch plus Hours and Minutes boxes (digits only, prefilled from the
   balance; minutes may pass 59, "2 h 90 min" is 3 h 30 min; an empty box is 0),
   with a live preview of the new balance and "Now: …" under it. Set with nothing
   changed writes nothing (the use case sees a zero difference). `BankBalanceCubit`
   (`settings/bloc/`) holds the balance and calls the use case; `AppShell` creates
-  it around the Settings screen (`main.dart` provides `AdjustBankUseCase`), so
+  it around the Settings screen (`main.dart` provides `AdjustBankUseCase`;
+  **`lazy: false`**: no widget looks it up until the row is tapped, and a lazy
+  cubit would still be reading the balance on that first tap), so
   the dialog is handed the cubit by the screen: a dialog is a sibling route of
   `AppShell` and cannot read it from its own context. The home scene reads the
   bank again every time it opens, so the Night moon is right when Settings
   closes.
-- **Vacation days per year** (row between "Adjust bonus balance" and "Fix
-  delayed alerts"; the right-hand side reads "22 days"): `VacationDaysEditor`
-  (`day_count_editor.dart`) is a − / + pair and a slider between
-  `AppConstants.minAnnualVacationDays` (1) and `maxAnnualVacationDays` (60).
-  Set sends `VacationDaysChanged` to `SettingsBloc`, which clamps and saves. The
-  bloc writes the WHOLE settings row through one `_save`, so a new setting must
-  be added there and to `SettingsLoaded`, or the next change of another setting
-  would reset it. `NightStatsCubit` reads the number
-  (`GetAnnualVacationDaysUseCase`) on every refresh, so the Night text is right
-  the next time the scene moves to Night.
-- **Dialogs** (accent colour, alarm delay, vacation days, bonus balance, delete all logs) all use
+- **Vacation days per year** and **Remote days per week** (two rows between
+  "Adjust bonus balance" and "Fix delayed alerts"; the right-hand side reads
+  "22 days", "1 day"): both dialogs are one `DayCountEditor`
+  (`day_count_editor.dart`: a − / + pair and a slider, an optional note line
+  under it) with other limits: `AppConstants.minAnnualVacationDays` (1) to
+  `maxAnnualVacationDays` (60), and `minRemoteDaysPerWeek` (0) to
+  `maxRemoteDaysPerWeek` (7). Set sends `VacationDaysChanged` /
+  `RemoteDaysChanged` to `SettingsBloc`, which clamps and saves. The bloc writes
+  the WHOLE settings row through one `_save`, so a new setting must be added
+  there and to `SettingsLoaded`, or the next change of another setting would
+  reset it. `NightStatsCubit` reads both numbers (`GetDayAllowancesUseCase`) on
+  every refresh, so the Night text is right the next time the scene moves to
+  Night.
+- **Dialogs** (accent colour, alarm delay, vacation days, remote days, bonus balance, delete all logs) all use
   `SettingsDialog`: the popup's card (`calendarBackground`, accent hairline,
   title with a short accent underline), a grey Cancel and a confirm button in the
   accent (`negative` for delete). Its label turns dark on a pale accent.
@@ -392,7 +408,7 @@ Alarm sound and notifications are decoupled:
   `vacation`.
 - `ClockOutResult`: the ended session and whether it was `saved` (false inside the grace period).
 - `UserSettings`: accent color, clock format (12/24h), `alarmDelayMinutes`,
-  `annualVacationDays`.
+  `annualVacationDays`, `remoteDaysPerWeek`.
 
 ## TODO / known gaps
 - **Theming:** only the dark cat set is used. Light variants exist in

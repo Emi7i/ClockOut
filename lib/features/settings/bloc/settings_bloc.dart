@@ -12,7 +12,8 @@ const int _maxRecentColors = 5;
 
 /// ─────────────────────────────────────────────────────────────
 ///  SETTINGS BLOC
-///  Manages accent colour, clock format, alarm delay, vacation days a year.
+///  Manages accent colour, clock format, alarm delay, vacation days a year and
+///  remote days a week.
 /// ─────────────────────────────────────────────────────────────
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final UserSettingsRepository _settingsRepo;
@@ -26,6 +27,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<ClockFormatToggled>(_onClockFormatToggled);
     on<TimeDelayChanged>(_onTimeDelayChanged);
     on<VacationDaysChanged>(_onVacationDaysChanged);
+    on<RemoteDaysChanged>(_onRemoteDaysChanged);
   }
 
   Future<void> _onStarted(
@@ -38,6 +40,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         alarmDelayMinutes: settings.alarmDelayMinutes,
         recentColors: settings.recentAccentColors.map(Color.new).toList(),
         annualVacationDays: settings.annualVacationDays,
+        remoteDaysPerWeek: settings.remoteDaysPerWeek,
       ));
     } catch (e) {
       emit(SettingsError(e.toString()));
@@ -92,6 +95,19 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     }
   }
 
+  Future<void> _onRemoteDaysChanged(
+    RemoteDaysChanged event,
+    Emitter<SettingsState> emit,
+  ) async {
+    if (state case SettingsLoaded loaded) {
+      final days = event.days.clamp(
+        AppConstants.minRemoteDaysPerWeek,
+        AppConstants.maxRemoteDaysPerWeek,
+      );
+      await _save(loaded.copyWith(remoteDaysPerWeek: days), emit);
+    }
+  }
+
   /// Shows [updated] and writes the WHOLE settings row. Every handler goes
   /// through here so none can forget a field and quietly reset it.
   Future<void> _save(
@@ -106,6 +122,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       recentAccentColors:
           updated.recentColors.map((c) => c.toARGB32()).toList(),
       annualVacationDays: updated.annualVacationDays,
+      remoteDaysPerWeek: updated.remoteDaysPerWeek,
     ));
   }
 

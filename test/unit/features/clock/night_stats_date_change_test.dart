@@ -31,7 +31,7 @@ void main() {
       NightStatsCubit(
         getLogs: GetLogsUseCase(MemoryLogRepository(logs)),
         getStartingBalance: GetStartingBalanceUseCase(MemoryBankRepository()),
-        getAnnualVacationDays: defaultAnnualVacationDays(),
+        getDayAllowances: defaultDayAllowances(),
         now: now,
       );
 

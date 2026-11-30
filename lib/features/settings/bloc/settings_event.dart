@@ -31,3 +31,9 @@ final class VacationDaysChanged extends SettingsEvent {
   final int days;
   const VacationDaysChanged(this.days);
 }
+
+/// User changed how many remote days a week they get.
+final class RemoteDaysChanged extends SettingsEvent {
+  final int days;
+  const RemoteDaysChanged(this.days);
+}

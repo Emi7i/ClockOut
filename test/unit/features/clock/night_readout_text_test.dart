@@ -26,13 +26,18 @@ void main() {
 
   group('remote', () {
     test('available: "Remote:" 1/1 "left this week"', () {
-      final s = remoteStat(const RemoteStatus(available: true));
+      final s = remoteStat(const RemoteStatus(daysAvailable: 1, daysLeft: 1));
       expect(s.title, 'Remote:');
       expect(s.value, '1/1');
       expect(s.note, 'left this week');
     });
+    test('several days a week: left over the allowance', () {
+      expect(
+          remoteStat(const RemoteStatus(daysAvailable: 3, daysLeft: 2)).value,
+          '2/3');
+    });
     test('used', () {
-      expect(remoteStat(const RemoteStatus(available: false)).value, '0/1');
+      expect(remoteStat(const RemoteStatus(daysAvailable: 1, daysLeft: 0)).value, '0/1');
     });
   });
 
@@ -74,7 +79,7 @@ void main() {
   test('nightStat picks the right text for each body', () {
     final values = NightTrackValues(
       vacation: vacationStatus(takenDays: 8),
-      remote: const RemoteStatus(available: true),
+      remote: const RemoteStatus(daysAvailable: 1, daysLeft: 1),
       bonus: bonusStatus(const Duration(hours: 11)),
     );
     expect(nightStat(NightBody.vacation, values).value, '14/22');

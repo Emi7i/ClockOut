@@ -16,7 +16,7 @@ import 'domain/repositories/user_settings_repository.dart';
 import 'domain/use_cases/adjust_bank_use_case.dart';
 import 'domain/use_cases/clock_in_use_case.dart';
 import 'domain/use_cases/clock_out_use_case.dart';
-import 'domain/use_cases/get_annual_vacation_days_use_case.dart';
+import 'domain/use_cases/get_day_allowances_use_case.dart';
 import 'domain/use_cases/get_logs_use_case.dart';
 import 'domain/use_cases/get_starting_balance_use_case.dart';
 import 'features/clock/bloc/clock_bloc.dart';
@@ -63,7 +63,7 @@ void main() async {
   final clockOut = ClockOutUseCase(activeSessionRepo);
   final getLogs = GetLogsUseCase(logRepo);
   final getStartingBalance = GetStartingBalanceUseCase(bankRepo);
-  final getAnnualVacationDays = GetAnnualVacationDaysUseCase(settingsRepo);
+  final getDayAllowances = GetDayAllowancesUseCase(settingsRepo);
   final adjustBank = AdjustBankUseCase(logRepo, bankRepo);
 
   runApp(
@@ -72,7 +72,7 @@ void main() async {
       clockOut: clockOut,
       getLogs: getLogs,
       getStartingBalance: getStartingBalance,
-      getAnnualVacationDays: getAnnualVacationDays,
+      getDayAllowances: getDayAllowances,
       adjustBank: adjustBank,
       activeSessionRepo: activeSessionRepo,
       logRepo: logRepo,
@@ -105,7 +105,7 @@ class ClockApp extends StatelessWidget {
   final ClockOutUseCase clockOut;
   final GetLogsUseCase getLogs;
   final GetStartingBalanceUseCase getStartingBalance;
-  final GetAnnualVacationDaysUseCase getAnnualVacationDays;
+  final GetDayAllowancesUseCase getDayAllowances;
   final AdjustBankUseCase adjustBank;
   final ActiveSessionRepository activeSessionRepo;
   final LogRepository logRepo;
@@ -118,7 +118,7 @@ class ClockApp extends StatelessWidget {
     required this.clockOut,
     required this.getLogs,
     required this.getStartingBalance,
-    required this.getAnnualVacationDays,
+    required this.getDayAllowances,
     required this.adjustBank,
     required this.activeSessionRepo,
     required this.logRepo,
@@ -147,7 +147,7 @@ class ClockApp extends StatelessWidget {
           create: (_) => NightStatsCubit(
             getLogs: getLogs,
             getStartingBalance: getStartingBalance,
-            getAnnualVacationDays: getAnnualVacationDays,
+            getDayAllowances: getDayAllowances,
           )..refresh(),
         ),
         BlocProvider(

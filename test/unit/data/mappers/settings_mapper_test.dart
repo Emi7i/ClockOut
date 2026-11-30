@@ -35,6 +35,27 @@ void main() {
       expect(dto.timeDelay, 30);
     });
 
+    test('the weekly remote days round-trip, and default to 1', () {
+      const entity = UserSettings(
+        accentColorHex: 0xFFC8F000,
+        is12HourFormat: false,
+        alarmDelayMinutes: 30,
+        remoteDaysPerWeek: 3,
+      );
+      final dto = SettingsMapper.toDto(entity);
+      expect(dto.remoteDaysPerWeek, 3);
+      expect(dto.toMap()['remote_days_per_week'], 3);
+      expect(SettingsMapper.toEntity(dto).remoteDaysPerWeek, 3);
+
+      // Zero is a real value (no remote days), not "missing".
+      final none = SettingsMapper.toDto(entity.copyWith(remoteDaysPerWeek: 0));
+      expect(SettingsMapper.toEntity(none).remoteDaysPerWeek, 0);
+
+      final bare = UserSettingsDto.fromMap(
+          {'accent_color': '0xFFC8F000', 'time_delay': 30});
+      expect(SettingsMapper.toEntity(bare).remoteDaysPerWeek, 1);
+    });
+
     test('the yearly vacation days round-trip, and default to 22', () {
       const entity = UserSettings(
         accentColorHex: 0xFFC8F000,

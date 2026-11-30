@@ -1,17 +1,20 @@
 import 'package:clock_app/domain/entities/user_settings.dart';
 import 'package:clock_app/domain/repositories/user_settings_repository.dart';
-import 'package:clock_app/domain/use_cases/get_annual_vacation_days_use_case.dart';
+import 'package:clock_app/domain/use_cases/get_day_allowances_use_case.dart';
 
 /// The user's settings, in memory: a stand-in for the database.
 class MemorySettingsRepository implements UserSettingsRepository {
   UserSettings settings;
 
-  MemorySettingsRepository({int annualVacationDays = 22})
-      : settings = UserSettings(
+  MemorySettingsRepository({
+    int annualVacationDays = 22,
+    int remoteDaysPerWeek = 1,
+  }) : settings = UserSettings(
           accentColorHex: 0xFF4CAF50,
           is12HourFormat: false,
           alarmDelayMinutes: 30,
           annualVacationDays: annualVacationDays,
+          remoteDaysPerWeek: remoteDaysPerWeek,
         );
 
   @override
@@ -22,7 +25,7 @@ class MemorySettingsRepository implements UserSettingsRepository {
       settings = updated;
 }
 
-/// A [GetAnnualVacationDaysUseCase] over settings that were never changed
-/// (22 days a year).
-GetAnnualVacationDaysUseCase defaultAnnualVacationDays() =>
-    GetAnnualVacationDaysUseCase(MemorySettingsRepository());
+/// A [GetDayAllowancesUseCase] over settings that were never changed (22
+/// vacation days a year, 1 remote day a week).
+GetDayAllowancesUseCase defaultDayAllowances() =>
+    GetDayAllowancesUseCase(MemorySettingsRepository());

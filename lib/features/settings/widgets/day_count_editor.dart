@@ -2,41 +2,46 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
 
 /// ─────────────────────────────────────────────────────────────
-///  VACATION DAYS EDITOR
-///  The inside of the "Vacation days per year" dialog: the number of days in
-///  big accent type, a − and a + button for exact changes and a slider for big
-///  ones. It stops at `AppConstants.minAnnualVacationDays` and
-///  `maxAnnualVacationDays` (the buttons dim there).
+///  DAY COUNT EDITOR
+///  The inside of the "Vacation days per year" and "Remote days per week"
+///  dialogs: a number of days in big accent type, a − and a + button for exact
+///  changes and a slider for big ones. It stops at [min] and [max] (the
+///  buttons dim there).
 ///
 ///  Parameters:
-///    [initial]    – the allowance now
+///    [initial]    – the number of days now
+///    [min], [max] – the limits (inclusive)
 ///    [onChanged]  – the chosen number of days, every time it changes
+///    [note]       – an optional small line under the slider
 /// ─────────────────────────────────────────────────────────────
-class VacationDaysEditor extends StatefulWidget {
+class DayCountEditor extends StatefulWidget {
   final int initial;
+  final int min;
+  final int max;
   final ValueChanged<int> onChanged;
+  final String? note;
 
-  const VacationDaysEditor({
+  const DayCountEditor({
     super.key,
     required this.initial,
+    required this.min,
+    required this.max,
     required this.onChanged,
+    this.note,
   });
 
   /// "22 days", "1 day".
   static String label(int days) => days == 1 ? '1 day' : '$days days';
 
   @override
-  State<VacationDaysEditor> createState() => _VacationDaysEditorState();
+  State<DayCountEditor> createState() => _DayCountEditorState();
 }
 
-class _VacationDaysEditorState extends State<VacationDaysEditor> {
-  static const int _min = AppConstants.minAnnualVacationDays;
-  static const int _max = AppConstants.maxAnnualVacationDays;
-
-  late int _days = widget.initial.clamp(_min, _max);
+class _DayCountEditorState extends State<DayCountEditor> {
+  late int _days = widget.initial.clamp(widget.min, widget.max);
 
   void _set(int days) {
-    final next = days.clamp(_min, _max);
+    final next = days.clamp(widget.min, widget.max);
     if (next == _days) return;
     setState(() => _days = next);
     widget.onChanged(next);
@@ -45,6 +50,7 @@ class _VacationDaysEditorState extends State<VacationDaysEditor> {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    final note = widget.note;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -59,7 +65,7 @@ class _VacationDaysEditorState extends State<VacationDaysEditor> {
               _StepButton(
                 icon: Icons.remove_rounded,
                 label: 'One day less',
-                onTap: _days > _min ? () => _set(_days - 1) : null,
+                onTap: _days > widget.min ? () => _set(_days - 1) : null,
               ),
               const SizedBox(width: AppDimensions.spaceSm),
               // Fixed room, so the buttons do not move as the number changes.
@@ -68,7 +74,7 @@ class _VacationDaysEditorState extends State<VacationDaysEditor> {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    VacationDaysEditor.label(_days),
+                    DayCountEditor.label(_days),
                     maxLines: 1,
                     style: AppTextStyles.readoutValue.copyWith(color: accent),
                   ),
@@ -78,7 +84,7 @@ class _VacationDaysEditorState extends State<VacationDaysEditor> {
               _StepButton(
                 icon: Icons.add_rounded,
                 label: 'One day more',
-                onTap: _days < _max ? () => _set(_days + 1) : null,
+                onTap: _days < widget.max ? () => _set(_days + 1) : null,
               ),
             ],
           ),
@@ -86,19 +92,21 @@ class _VacationDaysEditorState extends State<VacationDaysEditor> {
         const SizedBox(height: AppDimensions.spaceXs),
         Slider(
           value: _days.toDouble(),
-          min: _min.toDouble(),
-          max: _max.toDouble(),
-          divisions: _max - _min,
+          min: widget.min.toDouble(),
+          max: widget.max.toDouble(),
+          divisions: widget.max - widget.min,
           activeColor: accent,
           inactiveColor: AppColors.popupField,
           onChanged: (value) => _set(value.round()),
         ),
-        const SizedBox(height: AppDimensions.spaceXs),
-        const Text(
-          'Counted from January 1. each year',
-          textAlign: TextAlign.center,
-          style: AppTextStyles.agendaEventDetail,
-        ),
+        if (note != null) ...[
+          const SizedBox(height: AppDimensions.spaceXs),
+          Text(
+            note,
+            textAlign: TextAlign.center,
+            style: AppTextStyles.agendaEventDetail,
+          ),
+        ],
       ],
     );
   }

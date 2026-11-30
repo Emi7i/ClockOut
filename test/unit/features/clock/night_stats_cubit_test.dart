@@ -1,5 +1,5 @@
 import 'package:clock_app/domain/entities/log_entry.dart';
-import 'package:clock_app/domain/use_cases/get_annual_vacation_days_use_case.dart';
+import 'package:clock_app/domain/use_cases/get_day_allowances_use_case.dart';
 import 'package:clock_app/domain/use_cases/get_logs_use_case.dart';
 import 'package:clock_app/domain/use_cases/get_starting_balance_use_case.dart';
 import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
@@ -18,14 +18,16 @@ void main() {
   NightStatsCubit build(List<LogEntry> logs,
       {Duration start = Duration.zero,
       int annualDays = 22,
+      int remoteDays = 1,
       DateTime Function()? now}) {
     bank = MemoryBankRepository(start);
-    settings = MemorySettingsRepository(annualVacationDays: annualDays);
+    settings = MemorySettingsRepository(
+        annualVacationDays: annualDays, remoteDaysPerWeek: remoteDays);
     repo = MemoryLogRepository(logs);
     return cubit = NightStatsCubit(
       getLogs: GetLogsUseCase(repo),
       getStartingBalance: GetStartingBalanceUseCase(bank),
-      getAnnualVacationDays: GetAnnualVacationDaysUseCase(settings),
+      getDayAllowances: GetDayAllowancesUseCase(settings),
       now: now,
     );
   }
@@ -77,16 +79,40 @@ void main() {
     expect(cubit.state.vacation.daysLeft, 28);
   });
 
+  test('the weekly remote days come from the setting', () async {
+    // Tuesday 2026-11-24: two remote days logged this week.
+    build([
+      remoteOn(DateTime(2026, 11, 23)),
+      remoteOn(DateTime(2026, 11, 24)),
+    ], remoteDays: 3, now: () => DateTime(2026, 11, 24, 9));
+    await cubit.refresh();
+
+    expect(cubit.state.remote.daysAvailable, 3);
+    expect(cubit.state.remote.daysLeft, 1);
+    expect(cubit.state.remote.available, isTrue);
+  });
+
+  test('no remote days at all: nothing left, the comet at the end', () async {
+    build(const [], remoteDays: 0, now: () => DateTime(2026, 11, 24, 9));
+    await cubit.refresh();
+
+    expect(cubit.state.remote.daysAvailable, 0);
+    expect(cubit.state.remote.available, isFalse);
+    expect(cubit.state.remote.progress, 1);
+  });
+
   test('a changed setting shows on the next refresh', () async {
     build(const [], now: () => DateTime(2026, 11, 25, 9));
     await cubit.refresh();
     expect(cubit.state.vacation.daysAvailable, 22);
 
     // (The settings repository is the one build() made for this cubit.)
-    settings.settings = settings.settings.copyWith(annualVacationDays: 25);
+    settings.settings = settings.settings
+        .copyWith(annualVacationDays: 25, remoteDaysPerWeek: 4);
     await cubit.refresh();
     expect(cubit.state.vacation.daysAvailable, 25);
     expect(cubit.state.vacation.daysLeft, 25);
+    expect(cubit.state.remote.daysAvailable, 4);
   });
 
   test('the date is read from the clock given, not the real one', () async {

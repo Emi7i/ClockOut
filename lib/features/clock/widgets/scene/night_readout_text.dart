@@ -31,11 +31,11 @@ NightStatText vacationStat(VacationStatus s) => NightStatText(
       value: '${s.daysLeft}/${s.daysAvailable}',
     );
 
-/// "Remote:" / "1/1" / "left this week": the weekly remote day is free (1) or
-/// already used (0).
+/// "Remote:" / "1/2" / "left this week": remote days not yet taken this week
+/// over the weekly allowance.
 NightStatText remoteStat(RemoteStatus s) => NightStatText(
       title: 'Remote:',
-      value: '${s.available ? 1 : 0}/1',
+      value: '${s.daysLeft}/${s.daysAvailable}',
       note: 'left this week',
     );
 

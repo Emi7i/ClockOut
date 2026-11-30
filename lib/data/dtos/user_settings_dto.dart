@@ -11,6 +11,7 @@ class UserSettingsDto {
   final int timeDelay;
   final String? recentColors;
   final int annualVacationDays;
+  final int remoteDaysPerWeek;
 
   const UserSettingsDto({
     this.id,
@@ -19,6 +20,7 @@ class UserSettingsDto {
     required this.timeDelay,
     this.recentColors,
     this.annualVacationDays = AppConstants.annualVacationDays,
+    this.remoteDaysPerWeek = AppConstants.remoteDaysPerWeek,
   });
 
   factory UserSettingsDto.fromMap(Map<String, dynamic> map) {
@@ -30,6 +32,8 @@ class UserSettingsDto {
       recentColors: map['recent_colors'] as String?,
       annualVacationDays: (map['annual_vacation_days'] as int?) ??
           AppConstants.annualVacationDays,
+      remoteDaysPerWeek: (map['remote_days_per_week'] as int?) ??
+          AppConstants.remoteDaysPerWeek,
     );
   }
 
@@ -41,6 +45,7 @@ class UserSettingsDto {
       'time_delay': timeDelay,
       'recent_colors': recentColors,
       'annual_vacation_days': annualVacationDays,
+      'remote_days_per_week': remoteDaysPerWeek,
     };
   }
 }

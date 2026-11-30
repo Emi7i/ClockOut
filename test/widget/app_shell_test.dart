@@ -181,21 +181,30 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
 
-      Future<void> openBankDialog(WidgetTester tester) async {
-        await openSettings(tester);
+      // The row asks "are you sure?" first; Continue opens the editor.
+      Future<void> tapRowAndContinue(WidgetTester tester) async {
         await tester.tap(find.text('Adjust bonus balance'));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Continue'));
         await tester.pump(const Duration(milliseconds: 500));
       }
 
-      testWidgets('shows the real balance on its row', (tester) async {
-        await pumpShell(tester, bankStart: const Duration(hours: 4, minutes: 20));
+      Future<void> openBankDialog(WidgetTester tester) async {
         await openSettings(tester);
+        await tapRowAndContinue(tester);
+      }
 
-        expect(find.text('4h 20m'), findsOneWidget);
+      testWidgets('the editor opens on the real balance', (tester) async {
+        await pumpShell(tester, bankStart: const Duration(hours: 4, minutes: 20));
+        await openBankDialog(tester);
+
+        final fields =
+            tester.widgetList<TextField>(find.byType(TextField)).toList();
+        expect(fields[0].controller!.text, '4');
+        expect(fields[1].controller!.text, '20');
       });
 
-      testWidgets('can be set from Settings: it is stored and the row follows',
-          (tester) async {
+      testWidgets('can be set from Settings: it is stored', (tester) async {
         await pumpShell(tester, bankStart: const Duration(hours: 1));
         await openBankDialog(tester);
 
@@ -207,7 +216,6 @@ void main() {
 
         // No logs here, so the balance IS the starting balance.
         expect(bank.start, const Duration(hours: 6, minutes: 45));
-        expect(find.text('6h 45m'), findsOneWidget);
       });
 
       testWidgets('can be overdrawn', (tester) async {
@@ -221,7 +229,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
 
         expect(bank.start, const Duration(hours: -2));
-        expect(find.text('−2h'), findsOneWidget);
       });
 
       testWidgets('Set without a change and Cancel leave the bank alone',
@@ -233,14 +240,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
         expect(bank.start, const Duration(hours: 3));
 
-        await tester.tap(find.text('Adjust bonus balance'));
-        await tester.pump(const Duration(milliseconds: 500));
+        await tapRowAndContinue(tester);
         await tester.enterText(find.byType(TextField).at(0), '9');
         await tester.pump();
         await tester.tap(find.text('Cancel'));
         await tester.pump(const Duration(milliseconds: 500));
         expect(bank.start, const Duration(hours: 3));
-        expect(find.text('3h'), findsOneWidget);
       });
     });
 

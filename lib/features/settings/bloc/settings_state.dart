@@ -24,12 +24,16 @@ final class SettingsLoaded extends SettingsState {
   /// Vacation days a year.
   final int annualVacationDays;
 
+  /// Remote days a week.
+  final int remoteDaysPerWeek;
+
   const SettingsLoaded({
     required this.accentColor,
     required this.is12HourFormat,
     required this.alarmDelayMinutes,
     this.recentColors = const [],
     this.annualVacationDays = AppConstants.annualVacationDays,
+    this.remoteDaysPerWeek = AppConstants.remoteDaysPerWeek,
   });
 
   SettingsLoaded copyWith({
@@ -38,6 +42,7 @@ final class SettingsLoaded extends SettingsState {
     int? alarmDelayMinutes,
     List<Color>? recentColors,
     int? annualVacationDays,
+    int? remoteDaysPerWeek,
   }) {
     return SettingsLoaded(
       accentColor: accentColor ?? this.accentColor,
@@ -45,6 +50,7 @@ final class SettingsLoaded extends SettingsState {
       alarmDelayMinutes: alarmDelayMinutes ?? this.alarmDelayMinutes,
       recentColors: recentColors ?? this.recentColors,
       annualVacationDays: annualVacationDays ?? this.annualVacationDays,
+      remoteDaysPerWeek: remoteDaysPerWeek ?? this.remoteDaysPerWeek,
     );
   }
 }

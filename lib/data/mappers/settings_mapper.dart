@@ -14,6 +14,7 @@ class SettingsMapper {
           .whereType<int>()
           .toList(),
       annualVacationDays: dto.annualVacationDays,
+      remoteDaysPerWeek: dto.remoteDaysPerWeek,
     );
   }
 
@@ -27,6 +28,7 @@ class SettingsMapper {
           .map((hex) => '0x${hex.toRadixString(16).toUpperCase()}')
           .join(','),
       annualVacationDays: entity.annualVacationDays,
+      remoteDaysPerWeek: entity.remoteDaysPerWeek,
     );
   }
 }

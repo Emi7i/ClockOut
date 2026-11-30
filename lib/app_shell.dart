@@ -125,9 +125,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _closeSettings();
         },
-        // The cubit that shows and changes the bonus balance lives as long as
-        // the Settings screen does.
+        // The cubit that changes the bonus balance lives as long as the
+        // Settings screen does. Not lazy: nothing on the screen looks it up
+        // until the user taps "Adjust bonus balance", and it must have read
+        // the balance by then.
         child: BlocProvider(
+          lazy: false,
           create: (context) => BankBalanceCubit(
             getLogs: context.read<GetLogsUseCase>(),
             getStartingBalance: context.read<GetStartingBalanceUseCase>(),

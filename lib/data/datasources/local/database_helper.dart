@@ -40,6 +40,7 @@ class DatabaseHelper {
   static const String colTimeDelay = 'time_delay';
   static const String colRecentColors = 'recent_colors';
   static const String colAnnualVacationDays = 'annual_vacation_days';
+  static const String colRemoteDaysPerWeek = 'remote_days_per_week';
 
   // Column Names - ActiveSession
   static const String colSessionClockedInTime = 'clocked_in_time';
@@ -111,7 +112,8 @@ class DatabaseHelper {
         $colClockFormat TEXT,
         $colTimeDelay INTEGER DEFAULT (30) NOT NULL,
         $colRecentColors TEXT,
-        $colAnnualVacationDays INTEGER DEFAULT (${AppConstants.annualVacationDays}) NOT NULL
+        $colAnnualVacationDays INTEGER DEFAULT (${AppConstants.annualVacationDays}) NOT NULL,
+        $colRemoteDaysPerWeek INTEGER DEFAULT (${AppConstants.remoteDaysPerWeek}) NOT NULL
       )
     ''');
 
@@ -153,11 +155,16 @@ class DatabaseHelper {
       await _ensureTimeBank(db);
     }
     if (oldVersion < 5) {
-      // The yearly vacation allowance became a setting. Existing rows get the
-      // old fixed value, so nothing the user sees changes.
+      // The yearly vacation allowance and the weekly remote days became
+      // settings. Existing rows get the old fixed values, so nothing the user
+      // sees changes.
       await db.execute(
         'ALTER TABLE $tableSettings ADD COLUMN $colAnnualVacationDays '
         'INTEGER DEFAULT (${AppConstants.annualVacationDays}) NOT NULL',
+      );
+      await db.execute(
+        'ALTER TABLE $tableSettings ADD COLUMN $colRemoteDaysPerWeek '
+        'INTEGER DEFAULT (${AppConstants.remoteDaysPerWeek}) NOT NULL',
       );
     }
   }

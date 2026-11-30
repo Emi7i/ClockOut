@@ -58,7 +58,7 @@ NightTrackValues stats({
 }) =>
     NightTrackValues(
       vacation: vacationStatus(takenDays: used),
-      remote: RemoteStatus(available: remoteAvailable),
+      remote: RemoteStatus(daysAvailable: 1, daysLeft: remoteAvailable ? 1 : 0),
       bonus: bonusStatus(bank),
     );
 
@@ -303,7 +303,7 @@ void main() {
       stats = NightStatsCubit(
         getLogs: GetLogsUseCase(memory),
         getStartingBalance: zeroStartingBalance(),
-        getAnnualVacationDays: defaultAnnualVacationDays(),
+        getDayAllowances: defaultDayAllowances(),
         now: () => DateTime(2026, 11, 24, 9),
       );
 

@@ -6,7 +6,6 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../common_widgets/common_widgets.dart';
 import '../../../core/constants/constants.dart';
-import '../../../core/utils/duration_formatter.dart';
 import '../../logs/bloc/logs_bloc.dart';
 import '../bloc/bank_balance_cubit.dart';
 import '../bloc/settings_bloc.dart';
@@ -18,7 +17,7 @@ import '../widgets/delete_logs_button.dart';
 
 /// ─────────────────────────────────────────────────────────────
 ///  SETTINGS SCREEN
-///  Glass back button + title, six setting rows, delete button. Dressed like
+///  Glass back button + title, seven setting rows, delete button. Dressed like
 ///  the calendar (near-black, accent title) and the home scene (the back
 ///  button is the same smoked glass as the top bar, in the gear's place).
 ///  There is no bottom nav bar: the back button, or the system back gesture
@@ -103,21 +102,13 @@ class SettingsScreen extends StatelessWidget {
                         const SizedBox(height: AppDimensions.spaceSm),
 
                         // ── Adjust the bonus (time bank) balance ──
-                        BlocBuilder<BankBalanceCubit, BankBalanceState>(
-                          builder: (context, bank) => SettingsRow(
-                            icon: Icons.account_balance_wallet_outlined,
-                            label: 'Adjust bonus balance',
-                            accentColor: accentColor,
-                            onTap: () => _showBankPicker(context, bank),
-                            trailing: bank.balance == null
-                                ? null
-                                : Text(
-                                    DurationFormatter.balanceShort(
-                                        bank.balance!),
-                                    style: AppTextStyles.settingValue
-                                        .copyWith(color: accentColor),
-                                  ),
-                          ),
+                        // No value on the right: the balance is not a setting,
+                        // and the dialog asks first (see _adjustBonusBalance).
+                        SettingsRow(
+                          icon: Icons.account_balance_wallet_outlined,
+                          label: 'Adjust bonus balance',
+                          accentColor: accentColor,
+                          onTap: () => _adjustBonusBalance(context),
                         ),
 
                         const SizedBox(height: AppDimensions.spaceSm),
@@ -130,8 +121,26 @@ class SettingsScreen extends StatelessWidget {
                           onTap: () => _showVacationDaysPicker(context, state),
                           trailing: state is SettingsLoaded
                               ? Text(
-                                  VacationDaysEditor.label(
+                                  DayCountEditor.label(
                                       state.annualVacationDays),
+                                  style: AppTextStyles.settingValue
+                                      .copyWith(color: accentColor),
+                                )
+                              : null,
+                        ),
+
+                        const SizedBox(height: AppDimensions.spaceSm),
+
+                        // ── Remote days a week ─────────────
+                        SettingsRow(
+                          icon: Icons.home_work_outlined,
+                          label: 'Remote days per week',
+                          accentColor: accentColor,
+                          onTap: () => _showRemoteDaysPicker(context, state),
+                          trailing: state is SettingsLoaded
+                              ? Text(
+                                  DayCountEditor.label(
+                                      state.remoteDaysPerWeek),
                                   style: AppTextStyles.settingValue
                                       .copyWith(color: accentColor),
                                 )
@@ -278,6 +287,40 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  /// Changing the balance changes what the Night moon and the calendar show, so
+  /// the user is asked first. Only "Continue" opens the dialog that takes the
+  /// numbers; Cancel (or tapping outside) ends here.
+  Future<void> _adjustBonusBalance(BuildContext context) async {
+    // Read before the dialog opens: a dialog is a sibling route of the app
+    // shell, so it cannot find the cubit through its own context.
+    final bank = context.read<BankBalanceCubit>();
+    if (bank.state.balance == null) return; // still being read
+
+    var understood = false;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => SettingsDialog(
+        title: 'Adjust bonus balance',
+        confirmLabel: 'Continue',
+        onConfirm: () => understood = true,
+        child: const Text(
+          _bankWarning,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.agendaEventDetail,
+        ),
+      ),
+    );
+
+    // Opened from here, after the warning has closed: opening it from inside
+    // onConfirm would let the warning's own pop close the new dialog instead.
+    if (!understood || !context.mounted) return;
+    _showBankPicker(context, bank.state);
+  }
+
+  static const String _bankWarning =
+      'Changing this will change your current balance. '
+      'Are you sure you want to continue?';
+
   void _showBankPicker(BuildContext context, BankBalanceState state) {
     final current = state.balance;
     if (current == null) return; // still being read
@@ -316,8 +359,35 @@ class SettingsScreen extends StatelessWidget {
         title: 'Vacation days per year',
         confirmLabel: 'Set',
         onConfirm: () => settingsBloc.add(VacationDaysChanged(days)),
-        child: VacationDaysEditor(
+        child: DayCountEditor(
           initial: days,
+          min: AppConstants.minAnnualVacationDays,
+          max: AppConstants.maxAnnualVacationDays,
+          note: 'Counted from January 1. each year',
+          onChanged: (value) => days = value,
+        ),
+      ),
+    );
+  }
+
+  void _showRemoteDaysPicker(BuildContext context, SettingsState state) {
+    if (state is! SettingsLoaded) return;
+
+    final settingsBloc = context.read<SettingsBloc>();
+    // Untouched, this is still the current allowance: setting it again writes
+    // the same number.
+    int days = state.remoteDaysPerWeek;
+
+    showDialog<void>(
+      context: context,
+      builder: (_) => SettingsDialog(
+        title: 'Remote days per week',
+        confirmLabel: 'Set',
+        onConfirm: () => settingsBloc.add(RemoteDaysChanged(days)),
+        child: DayCountEditor(
+          initial: days,
+          min: AppConstants.minRemoteDaysPerWeek,
+          max: AppConstants.maxRemoteDaysPerWeek,
           onChanged: (value) => days = value,
         ),
       ),

@@ -111,6 +111,29 @@ void main() {
           isTrue);
     });
 
+    test('the weekly allowance is the one given (a setting)', () {
+      final logs = [
+        _remote(DateTime(2026, 11, 23)),
+        _remote(DateTime(2026, 11, 25)),
+        _remote(DateTime(2026, 11, 15)), // last week: not counted
+      ];
+      final now = DateTime(2026, 11, 26);
+
+      final three = remoteStatusOf(logs, now: now, weeklyDays: 3);
+      expect(three.daysAvailable, 3);
+      expect(three.daysLeft, 1);
+      expect(three.progress, closeTo(2 / 3, 1e-9));
+
+      // Fewer allowed than taken: none left, never below zero.
+      final one = remoteStatusOf(logs, now: now, weeklyDays: 1);
+      expect(one.daysLeft, 0);
+
+      // Next Sunday gives every day back.
+      final nextWeek =
+          remoteStatusOf(logs, now: DateTime(2026, 11, 29), weeklyDays: 3);
+      expect(nextWeek.daysLeft, 3);
+    });
+
     test('a remote day in the week uses it up', () {
       final logs = [_remote(DateTime(2026, 11, 25))];
       expect(

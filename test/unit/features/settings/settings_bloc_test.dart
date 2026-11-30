@@ -127,13 +127,14 @@ void main() {
     );
   });
 
-  group('SettingsBloc: vacation days a year', () {
+  group('SettingsBloc: vacation days a year and remote days a week', () {
     const loaded = SettingsLoaded(
       accentColor: Color(0xFFC8F000),
       is12HourFormat: true,
       alarmDelayMinutes: 45,
       recentColors: [Color(0xFF00E5FF)],
       annualVacationDays: 25,
+      remoteDaysPerWeek: 3,
     );
 
     /// The settings row the bloc wrote last.
@@ -142,8 +143,14 @@ void main() {
             .captured
             .last as UserSettings;
 
+    SettingsBloc buildSaving() {
+      when(() => mockSettingsRepo.updateSettings(any()))
+          .thenAnswer((_) async {});
+      return SettingsBloc(settingsRepo: mockSettingsRepo);
+    }
+
     blocTest<SettingsBloc, SettingsState>(
-      'loads the saved allowance',
+      'loads the saved allowances',
       build: () {
         when(() => mockSettingsRepo.getSettings()).thenAnswer((_) async =>
             const UserSettings(
@@ -151,23 +158,21 @@ void main() {
               is12HourFormat: false,
               alarmDelayMinutes: 30,
               annualVacationDays: 28,
+              remoteDaysPerWeek: 2,
             ));
         return SettingsBloc(settingsRepo: mockSettingsRepo);
       },
       act: (bloc) => bloc.add(const SettingsStarted()),
       expect: () => [
         isA<SettingsLoaded>()
-            .having((s) => s.annualVacationDays, 'annualVacationDays', 28),
+            .having((s) => s.annualVacationDays, 'annualVacationDays', 28)
+            .having((s) => s.remoteDaysPerWeek, 'remoteDaysPerWeek', 2),
       ],
     );
 
     blocTest<SettingsBloc, SettingsState>(
       'VacationDaysChanged shows the new number and saves the whole row',
-      build: () {
-        when(() => mockSettingsRepo.updateSettings(any()))
-            .thenAnswer((_) async {});
-        return SettingsBloc(settingsRepo: mockSettingsRepo);
-      },
+      build: buildSaving,
       seed: () => loaded,
       act: (bloc) => bloc.add(const VacationDaysChanged(30)),
       expect: () => [
@@ -178,6 +183,7 @@ void main() {
         final row = written();
         expect(row.annualVacationDays, 30);
         // Everything else is written as it was.
+        expect(row.remoteDaysPerWeek, 3);
         expect(row.accentColorHex, 0xFFC8F000);
         expect(row.is12HourFormat, true);
         expect(row.alarmDelayMinutes, 45);
@@ -186,12 +192,40 @@ void main() {
     );
 
     blocTest<SettingsBloc, SettingsState>(
-      'the number is kept inside the limits the dialog offers',
-      build: () {
-        when(() => mockSettingsRepo.updateSettings(any()))
-            .thenAnswer((_) async {});
-        return SettingsBloc(settingsRepo: mockSettingsRepo);
+      'RemoteDaysChanged shows the new number and saves the whole row',
+      build: buildSaving,
+      seed: () => loaded,
+      act: (bloc) => bloc.add(const RemoteDaysChanged(5)),
+      expect: () => [
+        isA<SettingsLoaded>()
+            .having((s) => s.remoteDaysPerWeek, 'remoteDaysPerWeek', 5),
+      ],
+      verify: (_) {
+        final row = written();
+        expect(row.remoteDaysPerWeek, 5);
+        expect(row.annualVacationDays, 25);
+        expect(row.accentColorHex, 0xFFC8F000);
+        expect(row.is12HourFormat, true);
+        expect(row.alarmDelayMinutes, 45);
+        expect(row.recentAccentColors, [0xFF00E5FF]);
       },
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'zero remote days is allowed',
+      build: buildSaving,
+      seed: () => loaded,
+      act: (bloc) => bloc.add(const RemoteDaysChanged(0)),
+      expect: () => [
+        isA<SettingsLoaded>()
+            .having((s) => s.remoteDaysPerWeek, 'remoteDaysPerWeek', 0),
+      ],
+      verify: (_) => expect(written().remoteDaysPerWeek, 0),
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
+      'the vacation days are kept inside the limits the dialog offers',
+      build: buildSaving,
       seed: () => loaded,
       act: (bloc) => bloc
         ..add(const VacationDaysChanged(500))
@@ -204,23 +238,40 @@ void main() {
       ],
     );
 
-    // The trap: every handler writes the whole row, so one that forgot the new
-    // field would quietly put the default back.
-    for (final (name, event) in <(String, SettingsEvent)>[
-      ('the accent colour', const AccentColorChanged(Color(0xFFFF4081))),
-      ('the clock format', const ClockFormatToggled()),
-      ('the alarm delay', const TimeDelayChanged(15)),
+    blocTest<SettingsBloc, SettingsState>(
+      'the remote days are kept inside the limits the dialog offers',
+      build: buildSaving,
+      seed: () => loaded,
+      act: (bloc) => bloc
+        ..add(const RemoteDaysChanged(99))
+        ..add(const RemoteDaysChanged(-3)),
+      expect: () => [
+        isA<SettingsLoaded>().having((s) => s.remoteDaysPerWeek,
+            'remoteDaysPerWeek', AppConstants.maxRemoteDaysPerWeek),
+        isA<SettingsLoaded>().having((s) => s.remoteDaysPerWeek,
+            'remoteDaysPerWeek', AppConstants.minRemoteDaysPerWeek),
+      ],
+    );
+
+    // The trap: every handler writes the whole row, so one that forgot a field
+    // would quietly put its default back.
+    for (final (name, event, vacation, remote) in <(String, SettingsEvent, int, int)>[
+      ('the accent colour', const AccentColorChanged(Color(0xFFFF4081)), 25, 3),
+      ('the clock format', const ClockFormatToggled(), 25, 3),
+      ('the alarm delay', const TimeDelayChanged(15), 25, 3),
+      ('the vacation days', const VacationDaysChanged(30), 30, 3),
+      ('the remote days', const RemoteDaysChanged(5), 25, 5),
     ]) {
       blocTest<SettingsBloc, SettingsState>(
-        'changing $name keeps the vacation days',
-        build: () {
-          when(() => mockSettingsRepo.updateSettings(any()))
-              .thenAnswer((_) async {});
-          return SettingsBloc(settingsRepo: mockSettingsRepo);
-        },
+        'changing $name keeps the other allowance',
+        build: buildSaving,
         seed: () => loaded,
         act: (bloc) => bloc.add(event),
-        verify: (_) => expect(written().annualVacationDays, 25),
+        verify: (_) {
+          final row = written(); // (verify() can be used once per call)
+          expect(row.annualVacationDays, vacation);
+          expect(row.remoteDaysPerWeek, remote);
+        },
       );
     }
   });
