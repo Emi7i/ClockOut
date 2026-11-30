@@ -77,12 +77,13 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
       final active = await _repository.getActiveSession();
       if (active == null) {
         // (This also runs whenever the app comes back to the foreground: the
-        // Alarm button keeps what it was set to.)
+        // Alarm button keeps what it was set to. When the app has just been
+        // opened there is nothing to keep, so it is what was saved last time.)
         emit(ClockIdle(
           currentTime: DateTime.now(),
           alarmEnabled: switch (state) {
             ClockIdle(:final alarmEnabled) => alarmEnabled,
-            _ => false,
+            _ => await _savedAlarmSound(),
           },
         ));
       } else {
@@ -212,6 +213,10 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     AlarmToggled event,
     Emitter<ClockState> emit,
   ) async {
+    // Remembered for the next shift and the next time the app opens: the Alarm
+    // button and the "Alarm sound" switch in Settings are the same setting.
+    await _settingsRepository.setAlarmSoundEnabled(event.enabled);
+    // ... and for the shift that is running (a no-op when there is none).
     await _repository.setAlarmSound(enabled: event.enabled);
     // cancel the current notif gracefully
     stopActiveAlarm();
@@ -263,6 +268,17 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
   }
 
   // ── Helpers ───────────────────────────────────────────────
+
+  /// The alarm sound the user last chose. A preference that cannot be read is
+  /// not worth an error screen: off (a silent notification) is the safe answer.
+  Future<bool> _savedAlarmSound() async {
+    try {
+      return await _settingsRepository.getAlarmSoundEnabled();
+    } catch (e) {
+      developer.log(e.toString());
+      return false;
+    }
+  }
 
   /// This function schedules the next alarm automatically
   void scheduleNextAlarm({bool override = false}) async {

@@ -249,6 +249,66 @@ void main() {
       });
     });
 
+    group('the alarm sound switch', () {
+      Future<void> openSettings(WidgetTester tester) async {
+        await tester.tap(find.bySemanticsLabel('Settings'));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      bool switchIsOn(WidgetTester tester) =>
+          tester.widget<Switch>(find.byType(Switch)).value;
+
+      testWidgets('shows the Alarm button\'s setting when no shift runs',
+          (tester) async {
+        await pumpShell(tester,
+            initial: ClockIdle(
+                currentTime: DateTime(2026, 11, 24, 9), alarmEnabled: true));
+        await openSettings(tester);
+        expect(switchIsOn(tester), isTrue);
+      });
+
+      testWidgets('shows the setting of the running shift', (tester) async {
+        await pumpShell(
+          tester,
+          initial: ClockActive(
+            currentTime: DateTime.now(),
+            clockedInAt: DateTime.now().subtract(const Duration(hours: 5)),
+            remaining: const Duration(hours: 3),
+            alarmEnabled: true,
+          ),
+        );
+        await openSettings(tester);
+        expect(switchIsOn(tester), isTrue);
+      });
+
+      testWidgets('flipping it sends the same event the Alarm button does',
+          (tester) async {
+        await pumpShell(tester); // off
+        await openSettings(tester);
+
+        await tester.tap(find.byType(Switch));
+        await tester.pump();
+
+        final event = verify(() => clockBloc.add(captureAny(that: isA<AlarmToggled>())))
+            .captured
+            .single as AlarmToggled;
+        expect(event.enabled, isTrue);
+      });
+
+      testWidgets('follows the clock: it moves when the alarm is switched '
+          'elsewhere', (tester) async {
+        await pumpShell(tester);
+        await openSettings(tester);
+        expect(switchIsOn(tester), isFalse);
+
+        emit(ClockIdle(
+            currentTime: DateTime(2026, 11, 24, 9), alarmEnabled: true));
+        await tester.pump();
+
+        expect(switchIsOn(tester), isTrue);
+      });
+    });
+
     testWidgets('the system back gesture closes it instead of the app',
         (tester) async {
       await pumpShell(tester);

@@ -94,6 +94,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   bool _isRinging(ClockState state) => state is ClockActive && state.isRinging;
 
+  bool _alarmSound(ClockState state) => switch (state) {
+        ClockIdle(:final alarmEnabled) => alarmEnabled,
+        ClockActive(:final alarmEnabled) => alarmEnabled,
+        _ => false,
+      };
+
   @override
   Widget build(BuildContext context) {
     return BlocListener<ClockBloc, ClockState>(
@@ -136,7 +142,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             getStartingBalance: context.read<GetStartingBalanceUseCase>(),
             adjustBank: context.read<AdjustBankUseCase>(),
           )..load(),
-          child: SettingsScreen(onBack: _closeSettings),
+          // The alarm sound is the clock's setting (the home scene's Alarm
+          // button is the same switch), so the switch in Settings reads and
+          // flips it through ClockBloc.
+          child: BlocBuilder<ClockBloc, ClockState>(
+            // Not on every tick of a running shift.
+            buildWhen: (previous, current) =>
+                _alarmSound(previous) != _alarmSound(current),
+            builder: (context, clock) => SettingsScreen(
+              onBack: _closeSettings,
+              alarmSoundEnabled: _alarmSound(clock),
+              onAlarmSoundChanged: (enabled) => context
+                  .read<ClockBloc>()
+                  .add(AlarmToggled(enabled: enabled)),
+            ),
+          ),
         ),
       );
     }

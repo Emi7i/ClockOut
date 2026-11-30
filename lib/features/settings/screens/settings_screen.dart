@@ -17,7 +17,7 @@ import '../widgets/delete_logs_button.dart';
 
 /// ─────────────────────────────────────────────────────────────
 ///  SETTINGS SCREEN
-///  Glass back button + title, seven setting rows, delete button. Dressed like
+///  Glass back button + title, eight setting rows, delete button. Dressed like
 ///  the calendar (near-black, accent title) and the home scene (the back
 ///  button is the same smoked glass as the top bar, in the gear's place).
 ///  There is no bottom nav bar: the back button, or the system back gesture
@@ -26,7 +26,18 @@ import '../widgets/delete_logs_button.dart';
 class SettingsScreen extends StatelessWidget {
   final VoidCallback onBack;
 
-  const SettingsScreen({super.key, required this.onBack});
+  /// Whether the alarm sound is on, and what to do when the user flips it. The
+  /// setting belongs to the clock (the home scene's Alarm button is the same
+  /// switch), which this feature may not know about, so `AppShell` hands both in.
+  final bool alarmSoundEnabled;
+  final ValueChanged<bool> onAlarmSoundChanged;
+
+  const SettingsScreen({
+    super.key,
+    required this.onBack,
+    required this.alarmSoundEnabled,
+    required this.onAlarmSoundChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +108,32 @@ class SettingsScreen extends StatelessWidget {
                                       .copyWith(color: accentColor),
                                 )
                               : null,
+                        ),
+
+                        const SizedBox(height: AppDimensions.spaceSm),
+
+                        // ── Alarm sound on / off ───────────
+                        // The same switch as the Alarm button of the home
+                        // scene; the whole row flips it, like the clock format.
+                        SettingsRow(
+                          icon: Icons.volume_up_outlined,
+                          label: 'Alarm sound',
+                          accentColor: accentColor,
+                          onTap: () => onAlarmSoundChanged(!alarmSoundEnabled),
+                          trailing: Switch(
+                            value: alarmSoundEnabled,
+                            onChanged: onAlarmSoundChanged,
+                            activeTrackColor: accentColor,
+                            // Dark on a pale accent (lime), white otherwise.
+                            activeThumbColor:
+                                ThemeData.estimateBrightnessForColor(
+                                            accentColor) ==
+                                        Brightness.light
+                                    ? AppColors.background
+                                    : AppColors.textPrimary,
+                            inactiveTrackColor: AppColors.popupField,
+                            inactiveThumbColor: AppColors.textSecondary,
+                          ),
                         ),
 
                         const SizedBox(height: AppDimensions.spaceSm),

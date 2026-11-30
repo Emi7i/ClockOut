@@ -102,10 +102,12 @@ to Figma: tune values in code, in the one place noted below.
   table: older databases open with every row intact and a starting balance of
   0, so the bank total never moves (`onOpen` re-creates the table if a v4
   database lacks it). Schema **v5** added `UserSettings.annual_vacation_days`
-  (default 22) and `remote_days_per_week` (default 1); older databases get the
-  defaults, every other setting untouched. (The latest release is v3, so v4 and
-  v5 are unreleased and new settings columns go into the v5 step.) Day rules
-  live in `domain/logs/day_rules.dart`.
+  (default 22), `remote_days_per_week` (default 1) and `alarm_sound_enabled`
+  (default 0); older databases get the defaults, every other setting
+  untouched. (The latest release is v3, so v4 and v5 are unreleased and new
+  settings columns go into the v5 step: `_v5SettingsColumns` in
+  `database_helper.dart`. `onOpen` adds any of them a v5 database made earlier
+  in development lacks.) Day rules live in `domain/logs/day_rules.dart`.
 - **Counters are calculated, never stored** (`domain/stats/ledger_stats.dart`,
   `now` always passed in): vacation = the yearly allowance (the **"Vacation
   days per year"** setting, `UserSettings.annualVacationDays`, 22 until changed,
@@ -217,8 +219,8 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   lives in the idle state and the next Start Shift uses it; ending a shift and
   coming back to the app (`ClockStarted` on resume) keep it. Switching it while
   an alarm rings silences that ring and the sign goes back to "End shift". It is
-  not saved across a restart of the app while idle (a settings column would do
-  it).
+  remembered across restarts: see **Alarm sound** under Settings (the button and
+  the Settings switch are the same setting).
 - **Running-shift screen (`ShiftPanel`, Figma `36:4521`, `90:777`, `94:2730`):**
   everything around the landed UFO, picked by `shiftPanelMode(ClockActive)`;
   it appears only once the UFO has landed (`ShiftTimeline.panelFade`), fades
@@ -333,9 +335,10 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
 
 ### Settings (`features/settings/`)
 No Figma frame: it is dressed from the calendar and the add-log popup. Same
-layout as before (back + title, seven rows, delete button at the bottom).
-- **No bottom nav bar.** `SettingsScreen(onBack:)` is all it takes. It is a flag
-  in `AppShell`, not a route, so `AppShell` wraps it in a `PopScope`: the system
+layout as before (back + title, eight rows, delete button at the bottom).
+- **No bottom nav bar.** `SettingsScreen(onBack:, alarmSoundEnabled:,
+  onAlarmSoundChanged:)` is all it takes (the last two come from `AppShell`, see
+  **Alarm sound** below). It is a flag in `AppShell`, not a route, so `AppShell` wraps it in a `PopScope`: the system
   back gesture closes Settings instead of leaving the app.
 - **Header:** the back button is a `GlassButton` (`GlassIcon.back`,
   `assets/icons/glass_back.svg`) in the exact spot of the gear on the home
@@ -344,8 +347,21 @@ layout as before (back + title, seven rows, delete button at the bottom).
 - **Rows** (`SettingsRow`): black rounded rows with a hairline (`AppColors
   .border`), the icon in a `popupField` square, values at the right in the
   accent. Add a setting by adding a `SettingsRow`.
-- **Adjust bonus balance** (row between "Pick time delay" and "Vacation days
-  per year"): the row shows **no value** on the right. Tapping it first opens a
+- **Alarm sound** (row after "Pick time delay", a `Switch` on the right; tapping
+  anywhere on the row flips it): the **same setting as the home scene's Alarm
+  button**, remembered across restarts. It lives in its own column,
+  `UserSettings.alarm_sound_enabled` (schema v5, default off), read and written
+  with `UserSettingsRepository.getAlarmSoundEnabled` / `setAlarmSoundEnabled`
+  and **deliberately not in `UserSettings` / `UserSettingsDto`**: `SettingsBloc`
+  writes the whole row from what it loaded, so a copy there would be put back
+  (stale) by the next change of any other setting. `ClockBloc` owns it: both the
+  button and the switch send `AlarmToggled`, whose handler writes the column and
+  the running shift's flag and reschedules the notifications. The app opens on
+  the saved value (`ClockStarted` with no shift, `_savedAlarmSound`: unreadable
+  = off). `AppShell` hands the switch its value (from `ClockBloc`) and its
+  callback, because `features/settings` may not import the clock's bloc.
+- **Adjust bonus balance** (row between "Alarm sound" and "Vacation days per
+  year"): the row shows **no value** on the right. Tapping it first opens a
   warning dialog ("Changing this will change your current balance. Are you sure
   you want to continue?", Cancel / Continue); only Continue opens the dialog
   below (`SettingsScreen._adjustBonusBalance`, which opens the editor after the
@@ -388,8 +404,9 @@ layout as before (back + title, seven rows, delete button at the bottom).
 
 ### Alerts
 Alarm sound and notifications are decoupled:
-- The **alarm toggle** (the Alarm button of the home scene's top bar) controls
-  only the loud hardware alarm (`alarm` package).
+- The **alarm toggle** (the Alarm button of the home scene's top bar, and the
+  "Alarm sound" switch in Settings) controls only the loud hardware alarm
+  (`alarm` package).
 - Notifications (`flutter_local_notifications`) are **always** scheduled and
   wake the screen. Toggle on → paired with the alarm; off → a silent
   notification.
@@ -421,8 +438,7 @@ Alarm sound and notifications are decoupled:
   bar (`AppNavBar` is still used by Logs only; Settings no longer has one).
 - **Home scene:** `AlarmToggle` in `common_widgets` is unused now that the Alarm
   button of the top bar is the toggle. `AlarmRingingScreen` is unused and can
-  go. The alarm setting is not saved while no shift runs, so after the app is
-  closed and opened again it is off (a settings column would fix that).
+  go.
 - **Vacation cat is a placeholder** (`assets/cats/vacation_cat*.svg`) — replace
   with the real light and dark art.
 - **Time bank balance** is shown on the Night moon and in the calendar, and can

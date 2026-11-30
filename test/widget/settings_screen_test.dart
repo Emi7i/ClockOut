@@ -37,6 +37,8 @@ void main() {
   late _MockLogsBloc logsBloc;
   late _MockBankCubit bankCubit;
   late int backTaps;
+  // What the alarm sound switch reported, in order.
+  late List<bool> alarmSoundChanges;
 
   Future<void> pumpSettings(
     WidgetTester tester, {
@@ -44,6 +46,7 @@ void main() {
     bool is12Hour = true,
     int vacationDays = 22,
     int remoteDays = 1,
+    bool alarmSound = false,
     // The bonus balance; `null` = not read yet.
     Duration? bank = const Duration(hours: 2, minutes: 3),
   }) async {
@@ -71,6 +74,7 @@ void main() {
     settingsBloc = _MockSettingsBloc();
     logsBloc = _MockLogsBloc();
     backTaps = 0;
+    alarmSoundChanges = [];
     when(() => settingsBloc.state).thenReturn(SettingsLoaded(
       accentColor: accent,
       is12HourFormat: is12Hour,
@@ -94,7 +98,11 @@ void main() {
         // screen, i.e. INSIDE the route, which dialogs are not part of.
         home: BlocProvider<BankBalanceCubit>.value(
           value: bankCubit,
-          child: SettingsScreen(onBack: () => backTaps++),
+          child: SettingsScreen(
+            onBack: () => backTaps++,
+            alarmSoundEnabled: alarmSound,
+            onAlarmSoundChanged: alarmSoundChanges.add,
+          ),
         ),
       ),
     ));
@@ -521,6 +529,61 @@ void main() {
       await openDialog(tester);
 
       expect(find.text('Now: −123 hours 45 minutes'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('the alarm sound switch', () {
+    Switch theSwitch(WidgetTester tester) =>
+        tester.widget<Switch>(find.byType(Switch));
+
+    Future<void> showRow(WidgetTester tester) async {
+      // On a small phone the row is below the fold.
+      await tester.ensureVisible(find.byIcon(Icons.volume_up_outlined));
+      await tester.pump();
+    }
+
+    testWidgets('shows whether the alarm sound is off', (tester) async {
+      await pumpSettings(tester, alarmSound: false);
+      expect(theSwitch(tester).value, isFalse);
+    });
+
+    testWidgets('shows whether the alarm sound is on', (tester) async {
+      await pumpSettings(tester, alarmSound: true);
+      expect(theSwitch(tester).value, isTrue);
+    });
+
+    testWidgets('tapping the row asks for the opposite', (tester) async {
+      await pumpSettings(tester, alarmSound: false);
+      await tester.tap(find.byIcon(Icons.volume_up_outlined));
+      expect(alarmSoundChanges, [true]);
+    });
+
+    testWidgets('tapping the row of a switch that is on turns it off',
+        (tester) async {
+      await pumpSettings(tester, alarmSound: true);
+      await tester.tap(find.byIcon(Icons.volume_up_outlined));
+      expect(alarmSoundChanges, [false]);
+    });
+
+    testWidgets('flipping the switch itself asks for the opposite too',
+        (tester) async {
+      await pumpSettings(tester, alarmSound: false);
+      await tester.tap(find.byType(Switch));
+      expect(alarmSoundChanges, [true]);
+    });
+
+    testWidgets('is not a settings-bloc setting: nothing is sent to it',
+        (tester) async {
+      await pumpSettings(tester);
+      await tester.tap(find.byIcon(Icons.volume_up_outlined));
+      verifyNever(() => settingsBloc.add(any()));
+    });
+
+    testWidgets('fits a narrow phone', (tester) async {
+      await pumpSettings(tester, size: const Size(320, 480), alarmSound: true);
+      await showRow(tester);
+      expect(find.byType(Switch), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

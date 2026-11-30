@@ -6,6 +6,9 @@ import 'package:clock_app/domain/use_cases/get_day_allowances_use_case.dart';
 class MemorySettingsRepository implements UserSettingsRepository {
   UserSettings settings;
 
+  /// Kept apart from [settings], as in the real repository.
+  bool alarmSoundEnabled = false;
+
   MemorySettingsRepository({
     int annualVacationDays = 22,
     int remoteDaysPerWeek = 1,
@@ -23,6 +26,13 @@ class MemorySettingsRepository implements UserSettingsRepository {
   @override
   Future<void> updateSettings(UserSettings updated) async =>
       settings = updated;
+
+  @override
+  Future<bool> getAlarmSoundEnabled() async => alarmSoundEnabled;
+
+  @override
+  Future<void> setAlarmSoundEnabled(bool enabled) async =>
+      alarmSoundEnabled = enabled;
 }
 
 /// A [GetDayAllowancesUseCase] over settings that were never changed (22

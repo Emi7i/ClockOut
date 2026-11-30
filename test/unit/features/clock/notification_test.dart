@@ -69,6 +69,12 @@ void main() {
           alarmDelayMinutes: 30,
         ));
 
+    // The saved alarm sound (off until the user turns it on).
+    when(() => mockSettingsRepository.getAlarmSoundEnabled())
+        .thenAnswer((_) async => false);
+    when(() => mockSettingsRepository.setAlarmSoundEnabled(any()))
+        .thenAnswer((_) async {});
+
     when(() => mockRepository.getActiveSession()).thenAnswer((_) async => ActiveSession(
           clockedInAt: DateTime.now(),
           alarmEnabled: false,
