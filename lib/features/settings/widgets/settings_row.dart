@@ -3,7 +3,8 @@ import '../../../core/constants/constants.dart';
 
 /// ─────────────────────────────────────────────────────────────
 ///  SETTINGS ROW
-///  Icon box + label + optional trailing widget.
+///  A dark rounded row (like the calendar's agenda rows): the icon in a small
+///  square on the left, the label, and an optional trailing widget.
 ///  Add a new settings entry by adding a [SettingsRow] in
 ///  SettingsScreen — no other changes needed.
 /// ─────────────────────────────────────────────────────────────
@@ -28,38 +29,50 @@ class SettingsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = accentColor ?? Theme.of(context).colorScheme.primary;
-    final colorDim = color.withValues(alpha: 0.16);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+      side: const BorderSide(color: AppColors.border),
+    );
 
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Row(
-        children: [
-          // ── Icon box ────────────────────────────────────
-          Container(
-            width: AppDimensions.settingIconBoxSize,
-            height: AppDimensions.settingIconBoxSize,
-            decoration: BoxDecoration(
-              color: colorDim,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
-              border: Border.all(
-                color: AppColors.borderDashed,
-                width: 1,
-              ),
+    return Material(
+      color: AppColors.agendaRow,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: shape,
+        splashColor: color.withValues(alpha: 0.14),
+        highlightColor: color.withValues(alpha: 0.06),
+        child: SizedBox(
+          height: AppDimensions.settingRowHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                // ── Icon box ──────────────────────────────────
+                Container(
+                  width: AppDimensions.settingIconBoxSize,
+                  height: AppDimensions.settingIconBoxSize,
+                  decoration: BoxDecoration(
+                    color: AppColors.popupField,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: color, size: 20),
+                ),
+
+                const SizedBox(width: AppDimensions.spaceSm + 4),
+
+                // ── Label ──────────────────────────────────────
+                Expanded(
+                  child: Text(label, style: AppTextStyles.settingLabel),
+                ),
+
+                // ── Optional trailing ──────────────────────────
+                if (trailing != null) trailing!,
+              ],
             ),
-            child: Icon(icon, color: color, size: 18),
           ),
-
-          const SizedBox(width: AppDimensions.spaceMd),
-
-          // ── Label ────────────────────────────────────────
-          Expanded(
-            child: Text(label, style: AppTextStyles.settingLabel),
-          ),
-
-          // ── Optional trailing ────────────────────────────
-          if (trailing != null) trailing!,
-        ],
+        ),
       ),
     );
   }

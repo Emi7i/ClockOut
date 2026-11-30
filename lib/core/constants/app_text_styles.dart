@@ -265,11 +265,29 @@ abstract final class AppTextStyles {
     color: AppColors.negative,
   );
 
-  // ── Settings ──────────────────────────────────────────────
+  // ── Settings ───────────────────────────────────
+  /// A Settings row's name. Same size and colour as an agenda event title.
   static const TextStyle settingLabel = TextStyle(
     fontFamily: _font,
-    fontSize: 22,
+    fontSize: 16,
+    color: AppColors.textPrimary,
+  );
+
+  /// The value at the right of a Settings row ("12h", "+ 15m"); its colour is
+  /// the user's accent, set where it is used.
+  static const TextStyle settingValue = TextStyle(
+    fontFamily: _font,
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
     color: AppColors.textSecondary,
+  );
+
+  /// Buttons of the Settings dialogs (Cancel / Save / Set / Delete).
+  static const TextStyle dialogButton = TextStyle(
+    fontFamily: _font,
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textPrimary,
   );
 
   // ── Donut chart ───────────────────────────────────────────
@@ -288,7 +306,8 @@ abstract final class AppTextStyles {
   // ── Buttons ───────────────────────────────────────────────
   static const TextStyle destructiveButton = TextStyle(
     fontFamily: _font,
-    fontSize: 22,
+    fontSize: 16,
+    fontWeight: FontWeight.w500,
     color: AppColors.negative,
   );
 

@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:clock_app/app_shell.dart';
+import 'package:clock_app/common_widgets/common_widgets.dart';
 import 'package:clock_app/domain/repositories/log_repository.dart';
+import 'package:clock_app/domain/use_cases/adjust_bank_use_case.dart';
 import 'package:clock_app/domain/use_cases/get_logs_use_case.dart';
 import 'package:clock_app/domain/use_cases/get_starting_balance_use_case.dart';
 import 'package:clock_app/features/calendar/screens/calendar_screen.dart';
@@ -21,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/memory_bank_repository.dart';
+import '../helpers/memory_log_repository.dart';
 
 class _MockClockBloc extends MockBloc<ClockEvent, ClockState>
     implements ClockBloc {}
@@ -45,13 +48,18 @@ void main() {
   late _MockNightStats nightStats;
   late StreamController<ClockState> states;
   late ClockState current;
+  late MemoryBankRepository bank;
 
   void emit(ClockState s) {
     current = s;
     states.add(s);
   }
 
-  Future<void> pumpShell(WidgetTester tester, {ClockState? initial}) async {
+  Future<void> pumpShell(
+    WidgetTester tester, {
+    ClockState? initial,
+    Duration bankStart = Duration.zero,
+  }) async {
     await tester.runAsync(() async {
       final dir = Platform.environment['FLUTTER_ROOT'] ?? '';
       final roboto = FontLoader('Roboto');
@@ -77,6 +85,8 @@ void main() {
     final logsBloc = _MockLogsBloc();
     nightStats = _MockNightStats();
     final getLogs = _MockGetLogs();
+    // The bank is real (in memory), so Settings can really change it.
+    bank = MemoryBankRepository(bankStart);
     states = StreamController<ClockState>.broadcast();
     addTearDown(states.close);
     current = initial ?? ClockIdle(currentTime: DateTime(2026, 11, 24, 9));
@@ -96,7 +106,9 @@ void main() {
       providers: [
         RepositoryProvider<GetLogsUseCase>.value(value: getLogs),
         RepositoryProvider<GetStartingBalanceUseCase>.value(
-            value: zeroStartingBalance()),
+            value: GetStartingBalanceUseCase(bank)),
+        RepositoryProvider<AdjustBankUseCase>.value(
+            value: AdjustBankUseCase(MemoryLogRepository(), bank)),
         RepositoryProvider<LogRepository>.value(value: _MockLogRepository()),
         BlocProvider<ClockBloc>.value(value: clockBloc),
         BlocProvider<SettingsBloc>.value(value: settingsBloc),
@@ -136,6 +148,117 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     verify(() => nightStats.refresh()).called(1);
+  });
+
+  group('Settings', () {
+    testWidgets('has no bottom nav bar', (tester) async {
+      await pumpShell(tester);
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(AppNavBar), findsNothing);
+    });
+
+    testWidgets('the back button returns to the home scene', (tester) async {
+      await pumpShell(tester);
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(SettingsScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+    });
+
+    group('the bonus balance', () {
+      Future<void> openSettings(WidgetTester tester) async {
+        await tester.tap(find.bySemanticsLabel('Settings'));
+        await tester.pump(const Duration(milliseconds: 500));
+        // The cubit starts reading the bank as the screen first builds; one
+        // more frame shows what it read.
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      Future<void> openBankDialog(WidgetTester tester) async {
+        await openSettings(tester);
+        await tester.tap(find.text('Adjust bonus balance'));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      testWidgets('shows the real balance on its row', (tester) async {
+        await pumpShell(tester, bankStart: const Duration(hours: 4, minutes: 20));
+        await openSettings(tester);
+
+        expect(find.text('4h 20m'), findsOneWidget);
+      });
+
+      testWidgets('can be set from Settings: it is stored and the row follows',
+          (tester) async {
+        await pumpShell(tester, bankStart: const Duration(hours: 1));
+        await openBankDialog(tester);
+
+        await tester.enterText(find.byType(TextField).at(0), '6');
+        await tester.enterText(find.byType(TextField).at(1), '45');
+        await tester.pump();
+        await tester.tap(find.text('Set'));
+        await tester.pump(const Duration(milliseconds: 500));
+
+        // No logs here, so the balance IS the starting balance.
+        expect(bank.start, const Duration(hours: 6, minutes: 45));
+        expect(find.text('6h 45m'), findsOneWidget);
+      });
+
+      testWidgets('can be overdrawn', (tester) async {
+        await pumpShell(tester);
+        await openBankDialog(tester);
+
+        await tester.tap(find.text('Overdrawn'));
+        await tester.enterText(find.byType(TextField).at(0), '2');
+        await tester.pump();
+        await tester.tap(find.text('Set'));
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(bank.start, const Duration(hours: -2));
+        expect(find.text('−2h'), findsOneWidget);
+      });
+
+      testWidgets('Set without a change and Cancel leave the bank alone',
+          (tester) async {
+        await pumpShell(tester, bankStart: const Duration(hours: 3));
+        await openBankDialog(tester);
+
+        await tester.tap(find.text('Set')); // nothing changed
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(bank.start, const Duration(hours: 3));
+
+        await tester.tap(find.text('Adjust bonus balance'));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.enterText(find.byType(TextField).at(0), '9');
+        await tester.pump();
+        await tester.tap(find.text('Cancel'));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(bank.start, const Duration(hours: 3));
+        expect(find.text('3h'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the system back gesture closes it instead of the app',
+        (tester) async {
+      await pumpShell(tester);
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SettingsScreen), findsOneWidget);
+
+      // `true` means the app handled it; `false` would let the app exit.
+      final handled = await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(handled, isTrue);
+      expect(find.byType(SettingsScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+    });
   });
 
   group('an alarm that rings', () {

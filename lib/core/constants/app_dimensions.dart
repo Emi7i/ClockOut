@@ -30,8 +30,13 @@ abstract final class AppDimensions {
   static const double donutSize = 160.0;
   static const double donutStrokeWidth = 14.0;
 
-  // ── Settings icon box ─────────────────────────────────────
-  static const double settingIconBoxSize = 48.0;
+  // ── Settings ──────────────────────────────────────────────
+  /// The square holding a row's icon, and the height of a whole row.
+  static const double settingIconBoxSize = 40.0;
+  static const double settingRowHeight = 64.0;
+
+  /// Height of a button in a Settings dialog (Cancel / Save / Delete).
+  static const double dialogButtonHeight = 44.0;
 
   // ── Misc spacing ──────────────────────────────────────────
   static const double spaceXs = 6.0;

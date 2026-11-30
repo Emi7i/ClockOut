@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../domain/repositories/log_repository.dart';
+import '../domain/use_cases/adjust_bank_use_case.dart';
 import '../domain/use_cases/get_logs_use_case.dart';
 import '../domain/use_cases/get_starting_balance_use_case.dart';
 import '../features/calendar/bloc/calendar_bloc.dart';
@@ -10,6 +11,7 @@ import '../features/clock/bloc/night_stats_cubit.dart';
 import '../features/clock/screens/home_screen.dart';
 import '../features/logs/bloc/logs_bloc.dart';
 import '../features/logs/screens/logs_screen.dart';
+import '../features/settings/bloc/bank_balance_cubit.dart';
 import '../features/settings/screens/settings_screen.dart';
 
 /// ─────────────────────────────────────────────────────────────
@@ -115,11 +117,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Widget _buildBody() {
     // ── Settings overlay ──────────────────────────────────
+    // Settings is a flag, not a route, and has no nav bar: the system back
+    // gesture closes it instead of leaving the app.
     if (_showSettings) {
-      return SettingsScreen(
-        onBack: _closeSettings,
-        navIndex: _navIndex,
-        onNavTap: _onNavTap,
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _closeSettings();
+        },
+        // The cubit that shows and changes the bonus balance lives as long as
+        // the Settings screen does.
+        child: BlocProvider(
+          create: (context) => BankBalanceCubit(
+            getLogs: context.read<GetLogsUseCase>(),
+            getStartingBalance: context.read<GetStartingBalanceUseCase>(),
+            adjustBank: context.read<AdjustBankUseCase>(),
+          )..load(),
+          child: SettingsScreen(onBack: _closeSettings),
+        ),
       );
     }
 

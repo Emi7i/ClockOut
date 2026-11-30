@@ -7,8 +7,9 @@ import '../core/constants/constants.dart';
 import 'glass_surface.dart';
 
 /// The pictures on the glass buttons (Figma "Settings icon", "Calendar icon",
-/// "Sound on" / "Sound · inactive": the Alarm button).
-enum GlassIcon { settings, calendar, alarm }
+/// "Sound on" / "Sound · inactive": the Alarm button). [back] is the Settings
+/// screen's back arrow, drawn in the same stroke so it sits where the gear was.
+enum GlassIcon { settings, calendar, alarm, back }
 
 /// One SVG of an icon: where it sits in the icon's 24 × 24 frame, with the size
 /// of the file itself (its root width and height, which include the stroke).
@@ -33,6 +34,9 @@ const _parts = <GlassIcon, List<_Part>>{
   GlassIcon.alarm: [
     _Part('assets/icons/glass_alarm_speaker.svg', 1.7, 4.2, 9.6, 15.6),
     _Part('assets/icons/glass_alarm_waves.svg', 13.7, 4.2, 8.1, 15.6),
+  ],
+  GlassIcon.back: [
+    _Part('assets/icons/glass_back.svg', 7.6, 3.7, 9, 16.6),
   ],
 };
 

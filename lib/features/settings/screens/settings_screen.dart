@@ -1,30 +1,32 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../common_widgets/common_widgets.dart';
 import '../../../core/constants/constants.dart';
+import '../../../core/utils/duration_formatter.dart';
 import '../../logs/bloc/logs_bloc.dart';
+import '../bloc/bank_balance_cubit.dart';
 import '../bloc/settings_bloc.dart';
+import '../widgets/bank_balance_editor.dart';
 import '../widgets/settings_row.dart';
+import '../widgets/settings_dialog.dart';
 import '../widgets/delete_logs_button.dart';
 
 /// ─────────────────────────────────────────────────────────────
 ///  SETTINGS SCREEN
-///  Back arrow + title, three setting rows, delete button.
+///  Glass back button + title, five setting rows, delete button. Dressed like
+///  the calendar (near-black, accent title) and the home scene (the back
+///  button is the same smoked glass as the top bar, in the gear's place).
+///  There is no bottom nav bar: the back button, or the system back gesture
+///  (handled by `AppShell`), leaves.
 /// ─────────────────────────────────────────────────────────────
 class SettingsScreen extends StatelessWidget {
   final VoidCallback onBack;
-  final int navIndex;
-  final ValueChanged<int> onNavTap;
 
-  const SettingsScreen({
-    super.key,
-    required this.onBack,
-    required this.navIndex,
-    required this.onNavTap,
-  });
+  const SettingsScreen({super.key, required this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -35,104 +37,119 @@ class SettingsScreen extends StatelessWidget {
             : Theme.of(context).colorScheme.primary;
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: AppColors.calendarBackground,
           body: SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Header: back arrow + title ─────────────
+                // ── Header: glass back button + title ──────
                 _SettingsHeader(onBack: onBack, accentColor: accentColor),
 
-                const SizedBox(height: AppDimensions.spaceLg),
+                const SizedBox(height: AppDimensions.spaceSm),
 
                 // ── Setting rows ───────────────────────────
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.screenPaddingH,
-                  ),
-                  child: Column(
-                    children: [
-                      // ── Pick accent colour ─────────────
-                      SettingsRow(
-                        icon: Icons.palette_outlined,
-                        label: 'Pick accent Color',
-                        accentColor: accentColor,
-                        onTap: () => _showColorPicker(context, state),
-                      ),
-
-                      const SizedBox(height: AppDimensions.spaceLg),
-
-                      // ── Pick clock format ──────────────
-                      SettingsRow(
-                        icon: Icons.access_time_rounded,
-                        label: 'Pick clock format',
-                        accentColor: accentColor,
-                        onTap: () => context
-                            .read<SettingsBloc>()
-                            .add(const ClockFormatToggled()),
-                        trailing: state is SettingsLoaded
-                            ? Text(
-                                state.is12HourFormat ? '12h' : '24h',
-                                style: AppTextStyles.bodySmall,
-                              )
-                            : null,
-                      ),
-
-                      const SizedBox(height: AppDimensions.spaceLg),
-
-                      // ── Pick time delay ────────────────
-                      SettingsRow(
-                        icon: Icons.more_time_rounded,
-                        label: 'Pick time delay',
-                        accentColor: accentColor,
-                        onTap: () => _showDelayPicker(context, state),
-                        trailing: state is SettingsLoaded
-                            ? Text(
-                                '+ ${state.alarmDelayMinutes}m',
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: accentColor,
-                                ),
-                              )
-                            : null,
-                      ),
-
-                      const SizedBox(height: AppDimensions.spaceLg),
-
-                      // ── Fix Notifications ────────────────
-                      SettingsRow(
-                        icon: Icons.notification_important_outlined,
-                        label: 'Fix delayed alerts',
-                        accentColor: accentColor,
-                        onTap: () => _requestAdvancedPermissions(context),
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: accentColor.withValues(alpha: 0.5),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.screenPaddingH,
+                    ),
+                    child: Column(
+                      children: [
+                        // ── Pick accent colour ─────────────
+                        SettingsRow(
+                          icon: Icons.palette_outlined,
+                          label: 'Pick accent Color',
+                          accentColor: accentColor,
+                          onTap: () => _showColorPicker(context, state),
                         ),
-                      ),
-                    ],
+
+                        const SizedBox(height: AppDimensions.spaceSm),
+
+                        // ── Pick clock format ──────────────
+                        SettingsRow(
+                          icon: Icons.access_time_rounded,
+                          label: 'Pick clock format',
+                          accentColor: accentColor,
+                          onTap: () => context
+                              .read<SettingsBloc>()
+                              .add(const ClockFormatToggled()),
+                          trailing: state is SettingsLoaded
+                              ? Text(
+                                  state.is12HourFormat ? '12h' : '24h',
+                                  style: AppTextStyles.settingValue
+                                      .copyWith(color: accentColor),
+                                )
+                              : null,
+                        ),
+
+                        const SizedBox(height: AppDimensions.spaceSm),
+
+                        // ── Pick time delay ────────────────
+                        SettingsRow(
+                          icon: Icons.more_time_rounded,
+                          label: 'Pick time delay',
+                          accentColor: accentColor,
+                          onTap: () => _showDelayPicker(context, state),
+                          trailing: state is SettingsLoaded
+                              ? Text(
+                                  '+ ${state.alarmDelayMinutes}m',
+                                  style: AppTextStyles.settingValue
+                                      .copyWith(color: accentColor),
+                                )
+                              : null,
+                        ),
+
+                        const SizedBox(height: AppDimensions.spaceSm),
+
+                        // ── Adjust the bonus (time bank) balance ──
+                        BlocBuilder<BankBalanceCubit, BankBalanceState>(
+                          builder: (context, bank) => SettingsRow(
+                            icon: Icons.account_balance_wallet_outlined,
+                            label: 'Adjust bonus balance',
+                            accentColor: accentColor,
+                            onTap: () => _showBankPicker(context, bank),
+                            trailing: bank.balance == null
+                                ? null
+                                : Text(
+                                    DurationFormatter.balanceShort(
+                                        bank.balance!),
+                                    style: AppTextStyles.settingValue
+                                        .copyWith(color: accentColor),
+                                  ),
+                          ),
+                        ),
+
+                        const SizedBox(height: AppDimensions.spaceSm),
+
+                        // ── Fix Notifications ────────────────
+                        SettingsRow(
+                          icon: Icons.notification_important_outlined,
+                          label: 'Fix delayed alerts',
+                          accentColor: accentColor,
+                          onTap: () => _requestAdvancedPermissions(context),
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: accentColor.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
 
-                const Spacer(),
-
                 // ── Delete all logs button ─────────────────
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.screenPaddingH,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.screenPaddingH,
+                    AppDimensions.spaceSm,
+                    AppDimensions.screenPaddingH,
+                    AppDimensions.spaceMd,
                   ),
                   child: DeleteLogsButton(
                     onConfirmed: () => context
                         .read<LogsBloc>()
                         .add(const LogsDeleteAllRequested()),
                   ),
-                ),
-
-                const SizedBox(height: AppDimensions.spaceMd),
-
-                // ── Bottom nav ─────────────────────────────
-                AppNavBar(
-                  selectedIndex: navIndex,
-                  onItemTapped: onNavTap,
                 ),
               ],
             ),
@@ -176,73 +193,92 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setState) {
-          return AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: Text('Pick accent color', style: AppTextStyles.bodyLarge),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ColorPicker(
-                    pickerColor: tempColor,
-                    onColorChanged: (color) =>
-                        setState(() => tempColor = color),
-                    enableAlpha: false,
-                    labelTypes: const [ColorLabelType.hex],
-                    pickerAreaHeightPercent: 0.7,
-                  ),
-                  const SizedBox(height: AppDimensions.spaceMd),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Recent', style: AppTextStyles.bodySmall),
-                  ),
-                  const SizedBox(height: AppDimensions.spaceXs),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      for (final recent in swatches)
-                        GestureDetector(
-                          onTap: () => setState(() => tempColor = recent),
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: recent,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: recent.toARGB32() == tempColor.toARGB32()
-                                    ? Colors.white
-                                    : Colors.black26,
-                                width: recent.toARGB32() == tempColor.toARGB32()
-                                    ? 3
-                                    : 1,
-                              ),
+          return SettingsDialog(
+            title: 'Pick accent color',
+            confirmLabel: 'Save',
+            confirmColor: tempColor,
+            onConfirm: () => settingsBloc.add(AccentColorChanged(tempColor)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ColorPicker(
+                  pickerColor: tempColor,
+                  onColorChanged: (color) => setState(() => tempColor = color),
+                  // The picker's width is fixed; never wider than the room.
+                  colorPickerWidth:
+                      math.min(300, SettingsDialog.contentWidth(context)),
+                  enableAlpha: false,
+                  // The picker's own label is a Flutter-material dropdown that
+                  // cannot find its Material under `material_ui` (it throws in
+                  // debug builds), so the hex code is plain text instead.
+                  labelTypes: const [],
+                  pickerAreaHeightPercent: 0.7,
+                ),
+                const SizedBox(height: AppDimensions.spaceSm),
+                Text(
+                  colorToHex(tempColor,
+                      includeHashSign: true, enableAlpha: false),
+                  style: AppTextStyles.agendaEventTitle,
+                ),
+                const SizedBox(height: AppDimensions.spaceMd),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Recent', style: AppTextStyles.agendaEventDetail),
+                ),
+                const SizedBox(height: AppDimensions.spaceXs),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final recent in swatches)
+                      GestureDetector(
+                        onTap: () => setState(() => tempColor = recent),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: recent,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: recent.toARGB32() == tempColor.toARGB32()
+                                  ? AppColors.textPrimary
+                                  : AppColors.border,
+                              width: recent.toARGB32() == tempColor.toARGB32()
+                                  ? 3
+                                  : 1,
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text('Cancel', style: AppTextStyles.bodySmall),
-              ),
-              TextButton(
-                onPressed: () {
-                  settingsBloc.add(AccentColorChanged(tempColor));
-                  Navigator.of(dialogContext).pop();
-                },
-                child: Text(
-                  'Save',
-                  style: AppTextStyles.bodySmall.copyWith(color: tempColor),
+                      ),
+                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
+      ),
+    );
+  }
+
+  void _showBankPicker(BuildContext context, BankBalanceState state) {
+    final current = state.balance;
+    if (current == null) return; // still being read
+
+    // Read before the dialog opens: a dialog is a sibling route of the app
+    // shell, so it cannot find the cubit through its own context.
+    final bank = context.read<BankBalanceCubit>();
+    Duration wanted = current;
+
+    showDialog<void>(
+      context: context,
+      builder: (_) => SettingsDialog(
+        title: 'Adjust bonus balance',
+        confirmLabel: 'Set',
+        // Untouched, `wanted` is still the current balance: nothing is written.
+        onConfirm: () => bank.adjustTo(wanted),
+        child: BankBalanceEditor(
+          current: current,
+          onChanged: (balance) => wanted = balance,
+        ),
       ),
     );
   }
@@ -250,94 +286,103 @@ class SettingsScreen extends StatelessWidget {
   void _showDelayPicker(BuildContext context, SettingsState state) {
     if (state is! SettingsLoaded) return;
 
+    final settingsBloc = context.read<SettingsBloc>();
+    int tempDelay = state.alarmDelayMinutes;
+
     showDialog<void>(
       context: context,
-      builder: (dialogContext) {
-        int tempDelay = state.alarmDelayMinutes;
-        return StatefulBuilder(builder: (context, setState) {
-          return AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: Text('Alarm delay', style: AppTextStyles.bodyLarge),
-            content: Column(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) {
+          return SettingsDialog(
+            title: 'Alarm delay',
+            confirmLabel: 'Set',
+            onConfirm: () => settingsBloc.add(TimeDelayChanged(tempDelay)),
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   tempDelay >= 60
                       ? "${(tempDelay / 60).floor()}h ${tempDelay % 60}m"
                       : "$tempDelay minutes",
-                  style: AppTextStyles.bodyMedium
+                  style: AppTextStyles.readoutValue
                       .copyWith(color: state.accentColor),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppDimensions.spaceSm),
                 Slider(
                   value: tempDelay.toDouble(),
                   min: 1,
                   max: 180,
                   divisions: 179,
                   activeColor: state.accentColor,
-                  inactiveColor: state.accentColor.withValues(alpha: 0.2),
+                  inactiveColor: AppColors.popupField,
                   onChanged: (val) {
                     setState(() => tempDelay = val.toInt());
                   },
                 ),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text('Cancel', style: AppTextStyles.bodySmall),
-              ),
-              TextButton(
-                onPressed: () {
-                  context.read<SettingsBloc>().add(TimeDelayChanged(tempDelay));
-                  Navigator.of(dialogContext).pop();
-                },
-                child: Text(
-                  'Set',
-                  style: AppTextStyles.bodySmall
-                      .copyWith(color: state.accentColor),
-                ),
-              ),
-            ],
           );
-        });
-      },
+        },
+      ),
     );
   }
 }
 
 // ── Settings header ───────────────────────────────────────────
+/// The glass back button where the gear sits on the home scene, with the title
+/// beside it. Laid out in the 388-wide Figma frame of `GlassTopBar` and scaled
+/// by the screen's width, so the two screens line up.
 class _SettingsHeader extends StatelessWidget {
   final VoidCallback onBack;
   final Color accentColor;
 
   const _SettingsHeader({required this.onBack, required this.accentColor});
 
+  // Same spot as the gear in `GlassTopBar`, then a gap before the title.
+  static const double _left = 23;
+  static const double _top = 14;
+  static const double _titleGap = 16;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.screenPaddingH,
-        vertical: AppDimensions.screenPaddingV,
-      ),
-      child: Row(
-        children: [
-          // ── Back arrow ──────────────────────────────────
-          GestureDetector(
-            onTap: onBack,
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: accentColor,
-              size: 22,
-              semanticLabel: 'Back',
-            ),
-          ),
-          const SizedBox(width: AppDimensions.spaceMd),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final s = constraints.maxWidth / GlassTopBar.designWidth;
 
-          // ── Title ────────────────────────────────────────
-          Text('Settings', style: AppTextStyles.screenTitle),
-        ],
-      ),
+        return SizedBox(
+          height: AppDimensions.topBarHeight * s,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: _left * s,
+                top: _top * s,
+                child: GlassButton(
+                  icon: GlassIcon.back,
+                  semanticLabel: 'Back',
+                  onTap: onBack,
+                  scale: s,
+                ),
+              ),
+              Positioned(
+                left: (_left + GlassButton.designSize.width + _titleGap) * s,
+                top: _top * s,
+                height: GlassButton.designSize.height * s,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Settings',
+                    style: AppTextStyles.calendarTitle.copyWith(
+                      color: accentColor,
+                      fontSize: 32 * s,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

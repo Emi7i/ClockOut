@@ -52,8 +52,9 @@ The app is being **redesigned from Figma** ("Orbit App – Earth Day Night",
 file `XPIeLgaUoCSYFzCVQ5coOY`). The calendar screen (node `55:4335`) is the
 first redesigned screen: Roboto, near-black surfaces, accent color taken from
 the user's setting where Figma uses blue. The Clock tab is the animated
-Day/Night **home scene** (below). Logs and Settings still use the old layout
-until they are redone (they now share the new fonts).
+Day/Night **home scene** (below). Settings has been restyled to match (there
+is no Figma frame for it: it follows the calendar and the add-log popup). Logs
+still uses the old layout until it is redone (it now shares the new fonts).
 
 Cats and icons are SVG (rendered with `flutter_svg`). The home scene's art is
 transparent PNGs in `assets/home/`, one per independently animating layer
@@ -94,8 +95,9 @@ to Figma: tune values in code, in the one place noted below.
   balance may go negative and can always be taken from.
 - **Adjusting the bank:** `AdjustBankUseCase(wantedBalance)` sets the starting
   balance to `wanted − Σ bonuses`, i.e. adds or subtracts exactly the
-  difference; the logs are never touched, and later logs add on top. There is
-  no UI for it yet (planned as a Settings row). "Delete all logs" empties the
+  difference; the logs are never touched, and later logs add on top. It is
+  reached from the **"Adjust bonus balance"** row in Settings (below).
+  "Delete all logs" empties the
   logs but keeps the starting balance. Schema **v4** only added the `TimeBank`
   table: older databases open with every row intact and a starting balance of
   0, so the bank total never moves (`onOpen` re-creates the table if a v4
@@ -317,6 +319,42 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
 - Tests: the repeating ring ticker means `pumpAndSettle` never settles on
   `HomeScreen`; pump by duration instead.
 
+### Settings (`features/settings/`)
+No Figma frame: it is dressed from the calendar and the add-log popup. Same
+layout as before (back + title, five rows, delete button at the bottom).
+- **No bottom nav bar.** `SettingsScreen(onBack:)` is all it takes. It is a flag
+  in `AppShell`, not a route, so `AppShell` wraps it in a `PopScope`: the system
+  back gesture closes Settings instead of leaving the app.
+- **Header:** the back button is a `GlassButton` (`GlassIcon.back`,
+  `assets/icons/glass_back.svg`) in the exact spot of the gear on the home
+  scene, scaled by the width like `GlassTopBar`; the title is Iceland in the
+  accent colour, like the calendar's month.
+- **Rows** (`SettingsRow`): black rounded rows with a hairline (`AppColors
+  .border`), the icon in a `popupField` square, values at the right in the
+  accent. Add a setting by adding a `SettingsRow`.
+- **Adjust bonus balance** (row between "Pick time delay" and "Fix delayed
+  alerts"): the right-hand side shows the time-bank balance in short form
+  (`DurationFormatter.balanceShort`: "2h 3m", "−1h 30m"). The dialog sets the
+  balance the user WANTS, not a change (`AdjustBankUseCase`): a Bonus /
+  Overdrawn switch plus Hours and Minutes boxes (digits only, prefilled from the
+  balance; minutes may pass 59, "2 h 90 min" is 3 h 30 min; an empty box is 0),
+  with a live preview of the new balance and "Now: …" under it. Set with nothing
+  changed writes nothing (the use case sees a zero difference). `BankBalanceCubit`
+  (`settings/bloc/`) holds the balance and calls the use case; `AppShell` creates
+  it around the Settings screen (`main.dart` provides `AdjustBankUseCase`), so
+  the dialog is handed the cubit by the screen: a dialog is a sibling route of
+  `AppShell` and cannot read it from its own context. The home scene reads the
+  bank again every time it opens, so the Night moon is right when Settings
+  closes.
+- **Dialogs** (accent colour, alarm delay, bonus balance, delete all logs) all use
+  `SettingsDialog`: the popup's card (`calendarBackground`, accent hairline,
+  title with a short accent underline), a grey Cancel and a confirm button in the
+  accent (`negative` for delete). Its label turns dark on a pale accent.
+- The accent picker's built-in hex label is switched off (`labelTypes: []`) and
+  the hex code is plain text: `flutter_colorpicker` is built on
+  `package:flutter/material.dart`, whose dropdown cannot find its `Material`
+  under `material_ui` (it throws in debug builds).
+
 ### Alerts
 Alarm sound and notifications are decoupled:
 - The **alarm toggle** (the Alarm button of the home scene's top bar) controls
@@ -347,17 +385,16 @@ Alarm sound and notifications are decoupled:
 - **Calendar:** the header's collapse chevron and "more options" button do
   nothing yet. Tapping a grayed-out day from an adjacent month selects it but
   can't scroll the agenda to it (it isn't in the shown month).
-- **Redesign:** bring Logs and Settings screens to the new Figma style; add the
-  new nav bar (`AppNavBar` is still used by Logs and Settings).
+- **Redesign:** bring the Logs screen to the new Figma style; add the new nav
+  bar (`AppNavBar` is still used by Logs only; Settings no longer has one).
 - **Home scene:** `AlarmToggle` in `common_widgets` is unused now that the Alarm
   button of the top bar is the toggle. `AlarmRingingScreen` is unused and can
   go. The alarm setting is not saved while no shift runs, so after the app is
   closed and opened again it is off (a settings column would fix that).
-- **Adjust the bank:** `AdjustBankUseCase` exists but no screen uses it yet
-  (planned: a Settings row that asks for the balance you want).
 - **Vacation cat is a placeholder** (`assets/cats/vacation_cat*.svg`) — replace
   with the real light and dark art.
-- **Time bank balance** is shown on the Night moon and in the calendar.
+- **Time bank balance** is shown on the Night moon and in the calendar, and can
+  be set from Settings.
 - **Hours totals:** `LogsBloc` sums hours from clock times, so a remote day
   counts as its 8h but a vacation day counts as 0h. Undecided: whether
   vacation should count toward the weekly/monthly totals.
