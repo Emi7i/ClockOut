@@ -172,7 +172,7 @@ class ClockApp extends StatelessWidget {
               : AppColors.accent;
 
           return MaterialApp(
-            title: 'Work Clock',
+            title: 'Clock Out',
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
               scaffoldBackgroundColor: AppColors.background,

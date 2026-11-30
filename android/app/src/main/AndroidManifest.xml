@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <application
-        android:label="clock_out"
+        android:label="Clock Out"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
