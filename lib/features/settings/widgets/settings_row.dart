@@ -37,11 +37,12 @@ class SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = scale;
     final color = accentColor ?? Theme.of(context).colorScheme.primary;
+    final palette = AppPalette.of(context);
     final radius = BorderRadius.circular(AppDimensions.settingCardRadius * s);
     final shape = RoundedRectangleBorder(borderRadius: radius);
 
     return Material(
-      color: AppColors.settingCard,
+      color: palette.card,
       shape: shape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -60,7 +61,7 @@ class SettingsRow extends StatelessWidget {
                   width: AppDimensions.settingIconBoxWidth * s,
                   height: AppDimensions.settingIconBoxHeight * s,
                   decoration: BoxDecoration(
-                    color: AppColors.calendarBackground,
+                    color: palette.screen,
                     borderRadius: radius,
                   ),
                   child: Icon(icon, color: color, size: 24 * s),
@@ -74,8 +75,8 @@ class SettingsRow extends StatelessWidget {
                     label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.settingLabel
-                        .copyWith(fontSize: 20 * s),
+                    style: AppTextStyles.settingLabel.copyWith(
+                        fontSize: 20 * s, color: palette.text),
                   ),
                 ),
 

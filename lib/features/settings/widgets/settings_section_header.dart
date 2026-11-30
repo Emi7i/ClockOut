@@ -29,6 +29,7 @@ class SettingsSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = scale;
+    final palette = AppPalette.of(context);
 
     return SizedBox(
       height: AppDimensions.settingSectionHeight * s,
@@ -49,20 +50,21 @@ class SettingsSectionHeader extends StatelessWidget {
                 '> $name',
                 maxLines: 1,
                 style: AppTextStyles.settingsSection
-                    .copyWith(fontSize: 24 * s),
+                    .copyWith(fontSize: 24 * s, color: palette.section),
               ),
             ),
           ),
           const Spacer(),
-          // A white line that fades to fully clear on the right.
-          const SizedBox(
+          // A line (white on the dark look, black on the light one) that fades to
+          // fully clear on the right.
+          SizedBox(
             height: _lineThickness,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    AppColors.settingSectionLine,
-                    Color(0x00FFFFFF),
+                    palette.sectionLine,
+                    palette.sectionLine.withValues(alpha: 0),
                   ],
                 ),
               ),

@@ -380,10 +380,15 @@ widgets take a `scale`).
   anything unknown reads as dark) in `UserSettings.themeMode` /
   `SettingsLoaded.themeMode`, event `ThemeModeChanged`, column
   `UserSettings.theme_mode` (schema v5, in `_v5SettingsColumns`), written with
-  the whole row like the rest. **Phase 1: only the setting.** It is saved and
-  shown, but nothing reads it: the app is still dark whatever is picked
-  (`main.dart` is `ColorScheme.dark`, every screen uses the dark `AppColors`).
-  Phase 2 (applying Light to the app) waits for the user's GO.
+  the whole row like the rest. **Light applies to the Calendar and Settings
+  only** (home scene unchanged): `AppShell._Themed` wraps them in `ScreenTheme`
+  (`common_widgets/screen_theme.dart`), which gives the subtree a light Material
+  theme plus `AppPalette.light` (`core/constants/app_palette.dart`, a
+  `ThemeExtension`: white screen, black text). Those screens read colours with
+  `AppPalette.of(context)` (dark = the old `AppColors`, so Dark is unchanged);
+  the calendar uses the light cat art (`CatAssets.themed`). The old Logs screen,
+  nav bar and the old alarm-ringing screen were deleted (`LogsBloc` stays: Settings'
+  delete-all uses it).
 - **Alarm sound** (card after "Pick time delay", a `Switch` on the right; tapping
   anywhere on the card flips it): the **same setting as the home scene's Alarm
   button**, remembered across restarts. It lives in its own column,

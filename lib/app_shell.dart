@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'common_widgets/common_widgets.dart';
+import '../domain/entities/app_theme_mode.dart';
 import '../domain/repositories/log_repository.dart';
 import '../domain/use_cases/adjust_bank_use_case.dart';
 import '../domain/use_cases/get_logs_use_case.dart';
@@ -9,21 +11,23 @@ import '../features/calendar/screens/calendar_screen.dart';
 import '../features/clock/bloc/clock_bloc.dart';
 import '../features/clock/bloc/night_stats_cubit.dart';
 import '../features/clock/screens/home_screen.dart';
-import '../features/logs/bloc/logs_bloc.dart';
-import '../features/logs/screens/logs_screen.dart';
 import '../features/settings/bloc/bank_balance_cubit.dart';
+import '../features/settings/bloc/settings_bloc.dart';
 import '../features/settings/screens/settings_screen.dart';
 
 /// ─────────────────────────────────────────────────────────────
 ///  APP SHELL
 ///  Top-level widget that owns navigation state and switches
 ///  between screens.  All BLoCs are provided here so they survive
-///  tab changes.
+///  screen changes.
 ///
 ///  Navigation map:
-///    Tab 0  →  Clock In  /  Clocked In  (driven by ClockBloc state)
-///    Tab 1  →  Logs
-///    Settings is a sub-page pushed over any tab.
+///    Home scene  →  Clock In  /  Clocked In  (driven by ClockBloc state)
+///    Calendar is a route pushed over it (the calendar icon of the top bar).
+///    Settings is an overlay over it (the gear of the top bar).
+///
+///  The Calendar and Settings follow the user's "Theme" (Light / Dark, see
+///  [ScreenTheme]); the home scene is always itself.
 /// ─────────────────────────────────────────────────────────────
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -33,7 +37,6 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
-  int _navIndex = 0;
   bool _showSettings = false;
 
   @override
@@ -58,18 +61,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  void _onNavTap(int index) {
-    // Log entries can be added (clock out) or deleted (settings) from other
-    // tabs, so refresh the cached list whenever the Logs tab is opened.
-    if (index == 1 && _navIndex != 1) {
-      context.read<LogsBloc>().add(const LogsStarted());
-    }
-    setState(() {
-      _navIndex = index;
-      _showSettings = false;
-    });
-  }
-
   void _openCalendar() {
     final nightStats = context.read<NightStatsCubit>();
     Navigator.of(context)
@@ -80,7 +71,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           getStartingBalance: context.read<GetStartingBalanceUseCase>(),
           repository: context.read<LogRepository>(),
         )..add(const CalendarStarted()),
-        child: const CalendarScreen(),
+        child: const _Themed(child: CalendarScreen()),
       ),
     ))
         // Logs may have been added, edited or deleted in the calendar (a
@@ -104,18 +95,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return BlocListener<ClockBloc, ClockState>(
       // The "Stop alarm" sign lives on the home scene, so when an alarm starts
-      // to ring bring that scene to the front: close the calendar and Settings
-      // and show the Clock tab.
+      // to ring bring that scene to the front: close the calendar and Settings.
       listenWhen: (previous, current) =>
           !_isRinging(previous) && _isRinging(current),
       listener: (context, state) {
         Navigator.of(context).popUntil((route) => route.isFirst);
-        if (_navIndex != 0 || _showSettings) {
-          setState(() {
-            _navIndex = 0;
-            _showSettings = false;
-          });
-        }
+        if (_showSettings) setState(() => _showSettings = false);
       },
       child: _buildBody(),
     );
@@ -149,39 +134,46 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             // Not on every tick of a running shift.
             buildWhen: (previous, current) =>
                 _alarmSound(previous) != _alarmSound(current),
-            builder: (context, clock) => SettingsScreen(
-              onBack: _closeSettings,
-              alarmSoundEnabled: _alarmSound(clock),
-              onAlarmSoundChanged: (enabled) => context
-                  .read<ClockBloc>()
-                  .add(AlarmToggled(enabled: enabled)),
+            builder: (context, clock) => _Themed(
+              child: SettingsScreen(
+                onBack: _closeSettings,
+                alarmSoundEnabled: _alarmSound(clock),
+                onAlarmSoundChanged: (enabled) => context
+                    .read<ClockBloc>()
+                    .add(AlarmToggled(enabled: enabled)),
+              ),
             ),
           ),
         ),
       );
     }
 
-    // ── Tab content ───────────────────────────────────────
-    return switch (_navIndex) {
-      0 => _ClockTabSwitcher(
-          onSettingsTap: _openSettings,
-          onCalendarTap: _openCalendar,
-          navIndex: _navIndex,
-          onNavTap: _onNavTap,
-        ),
-      1 => LogsScreen(
-          onSettingsTap: _openSettings,
-          navIndex: _navIndex,
-          onNavTap: _onNavTap,
-        ),
-      _ => _ClockTabSwitcher(
-          onSettingsTap: _openSettings,
-          onCalendarTap: _openCalendar,
-          navIndex: _navIndex,
-          onNavTap: _onNavTap,
-        ),
-    };
+    // ── Home scene ────────────────────────────────────────
+    return _ClockTabSwitcher(
+      onSettingsTap: _openSettings,
+      onCalendarTap: _openCalendar,
+    );
   }
+}
+
+/// Gives the screen below the user's Light / Dark "Theme" (see [ScreenTheme]),
+/// and follows it live: picking another one in Settings changes Settings at
+/// once. Only the Calendar and Settings are wrapped, never the home scene.
+class _Themed extends StatelessWidget {
+  final Widget child;
+  const _Themed({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: (a, b) => _isLight(a) != _isLight(b),
+      builder: (context, state) =>
+          ScreenTheme(light: _isLight(state), child: child),
+    );
+  }
+
+  static bool _isLight(SettingsState s) =>
+      s is SettingsLoaded && s.themeMode == AppThemeMode.light;
 }
 
 /// Shows the [HomeScreen] scene for both clock states (it reads the
@@ -189,14 +181,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 class _ClockTabSwitcher extends StatelessWidget {
   final VoidCallback onSettingsTap;
   final VoidCallback onCalendarTap;
-  final int navIndex;
-  final ValueChanged<int> onNavTap;
 
   const _ClockTabSwitcher({
     required this.onSettingsTap,
     required this.onCalendarTap,
-    required this.navIndex,
-    required this.onNavTap,
   });
 
   @override

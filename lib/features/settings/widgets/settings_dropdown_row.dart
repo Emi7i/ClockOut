@@ -52,6 +52,7 @@ class _SettingsDropdownRowState<T> extends State<SettingsDropdownRow<T>> {
   Widget build(BuildContext context) {
     final s = widget.scale;
     final color = widget.accentColor ?? Theme.of(context).colorScheme.primary;
+    final palette = AppPalette.of(context);
 
     return SettingsRow(
       icon: widget.icon,
@@ -65,7 +66,7 @@ class _SettingsDropdownRowState<T> extends State<SettingsDropdownRow<T>> {
         initialValue: widget.value,
         onSelected: widget.onChanged,
         position: PopupMenuPosition.under,
-        color: AppColors.calendarBackground,
+        color: palette.screen,
         shape: RoundedRectangleBorder(
           borderRadius:
               BorderRadius.circular(AppDimensions.settingCardRadius * s),
@@ -79,9 +80,7 @@ class _SettingsDropdownRowState<T> extends State<SettingsDropdownRow<T>> {
                 option.value,
                 style: AppTextStyles.settingLabel.copyWith(
                   fontSize: 20 * s,
-                  color: option.key == widget.value
-                      ? color
-                      : AppColors.textPrimary,
+                  color: option.key == widget.value ? color : palette.text,
                 ),
               ),
             ),

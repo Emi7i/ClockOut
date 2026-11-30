@@ -49,9 +49,10 @@ class SettingsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    final palette = AppPalette.of(context);
 
     return Dialog(
-      backgroundColor: AppColors.calendarBackground,
+      backgroundColor: palette.screen,
       insetPadding: const EdgeInsets.symmetric(
         horizontal: _sideInset,
         vertical: AppDimensions.spaceMd,
@@ -67,7 +68,10 @@ class SettingsDialog extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(title, style: AppTextStyles.popupTitle),
+              Text(
+                title,
+                style: AppTextStyles.popupTitle.copyWith(color: palette.text),
+              ),
               const SizedBox(height: 10),
               Container(
                 width: 24,
@@ -85,7 +89,9 @@ class SettingsDialog extends StatelessWidget {
                   Expanded(
                     child: _DialogButton(
                       label: 'Cancel',
-                      color: AppColors.popupCancel,
+                      color: palette.cancel,
+                      // The grey button's label is the look's text colour.
+                      labelColor: palette.text,
                       onTap: () => Navigator.of(context).pop(),
                     ),
                   ),
@@ -117,10 +123,14 @@ class _DialogButton extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
 
+  /// The label colour; by default dark on a light fill and white on a dark one.
+  final Color? labelColor;
+
   const _DialogButton({
     required this.label,
     required this.color,
     required this.onTap,
+    this.labelColor,
   });
 
   @override
@@ -129,6 +139,7 @@ class _DialogButton extends StatelessWidget {
             Brightness.light
         ? AppColors.background
         : AppColors.textPrimary;
+    final labelColor = this.labelColor ?? onColor;
 
     return SizedBox(
       height: AppDimensions.dialogButtonHeight,
@@ -141,7 +152,7 @@ class _DialogButton extends StatelessWidget {
           child: Center(
             child: Text(
               label,
-              style: AppTextStyles.dialogButton.copyWith(color: onColor),
+              style: AppTextStyles.dialogButton.copyWith(color: labelColor),
             ),
           ),
         ),

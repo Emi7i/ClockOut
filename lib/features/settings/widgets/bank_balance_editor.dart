@@ -87,7 +87,8 @@ class _BankBalanceEditorState extends State<BankBalanceEditor> {
         Text(
           'Now: ${DurationFormatter.balance(widget.current)}',
           textAlign: TextAlign.center,
-          style: AppTextStyles.agendaEventDetail,
+          style: AppTextStyles.agendaEventDetail
+              .copyWith(color: AppPalette.of(context).detail),
         ),
         const SizedBox(height: AppDimensions.spaceMd),
 
@@ -156,10 +157,11 @@ class _Segment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    final fill = selected ? accent : AppColors.popupField;
+    final palette = AppPalette.of(context);
+    final fill = selected ? accent : palette.field;
     // Dark text on a pale accent, white on a dark one.
     final onFill = !selected
-        ? AppColors.textSecondary
+        ? palette.detail
         : ThemeData.estimateBrightnessForColor(accent) == Brightness.light
             ? AppColors.background
             : AppColors.textPrimary;
@@ -208,6 +210,7 @@ class _NumberField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    final palette = AppPalette.of(context);
     OutlineInputBorder border(Color color) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: color),
@@ -216,14 +219,17 @@ class _NumberField extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: AppTextStyles.agendaEventDetail),
+        Text(
+          label,
+          style: AppTextStyles.agendaEventDetail.copyWith(color: palette.detail),
+        ),
         const SizedBox(height: AppDimensions.spaceXs),
         TextField(
           controller: controller,
           keyboardType: TextInputType.number,
           textAlign: TextAlign.center,
           cursorColor: accent,
-          style: AppTextStyles.agendaEventTitle,
+          style: AppTextStyles.agendaEventTitle.copyWith(color: palette.text),
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(maxLength),
@@ -235,7 +241,7 @@ class _NumberField extends StatelessWidget {
           decoration: InputDecoration(
             isDense: true,
             filled: true,
-            fillColor: AppColors.popupField,
+            fillColor: palette.field,
             contentPadding: const EdgeInsets.symmetric(vertical: 12),
             border: border(Colors.transparent),
             enabledBorder: border(Colors.transparent),

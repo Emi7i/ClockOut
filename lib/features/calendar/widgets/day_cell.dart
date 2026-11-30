@@ -1,6 +1,7 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
+import '../cat_assets.dart';
 import 'bank_ring.dart';
 
 /// One day in the month grid.
@@ -36,6 +37,7 @@ class DayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    final palette = AppPalette.of(context);
 
     return InkWell(
       onTap: onTap,
@@ -55,7 +57,9 @@ class DayCell extends StatelessWidget {
                           aspectRatio: 1,
                           child: BankRing(
                             active: usedBank,
-                            child: SvgPicture.asset(catAsset!),
+                            child: SvgPicture.asset(
+                              CatAssets.themed(catAsset!, light: palette.isLight),
+                            ),
                           ),
                         ),
                       ),
@@ -79,8 +83,8 @@ class DayCell extends StatelessWidget {
                 color: isSelected
                     ? AppColors.background
                     : isInVisibleMonth
-                        ? AppColors.calendarText
-                        : AppColors.textMuted,
+                        ? palette.textSoft
+                        : palette.muted,
                 fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
               ),
             ),

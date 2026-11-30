@@ -62,7 +62,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.calendarBackground,
+      backgroundColor: AppPalette.of(context).screen,
       body: SafeArea(
         child: Stack(
           fit: StackFit.expand,

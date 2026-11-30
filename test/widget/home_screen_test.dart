@@ -1536,7 +1536,6 @@ void main() {
       expect(find.bySemanticsLabel('Settings'), findsOneWidget);
       expect(find.bySemanticsLabel('Calendar'), findsOneWidget);
       expect(alarmButton, findsOneWidget);
-      expect(find.byType(AppTopBar), findsNothing);
       expect(find.byIcon(Icons.settings), findsNothing);
       expect(find.byIcon(Icons.calendar_month_rounded), findsNothing);
     });

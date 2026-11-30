@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:clock_app/common_widgets/common_widgets.dart';
 import 'package:clock_app/core/constants/app_constants.dart';
 import 'package:clock_app/domain/entities/app_theme_mode.dart';
 import 'package:clock_app/features/logs/bloc/logs_bloc.dart';
@@ -129,11 +128,6 @@ void main() {
       // The current values sit at the right of their rows.
       expect(find.text('12h'), findsOneWidget);
       expect(find.text('+ 15m'), findsOneWidget);
-    });
-
-    testWidgets('has no bottom nav bar', (tester) async {
-      await pumpSettings(tester);
-      expect(find.byType(AppNavBar), findsNothing);
     });
 
     testWidgets('the back chevron leaves Settings', (tester) async {

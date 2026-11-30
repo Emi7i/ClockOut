@@ -32,7 +32,7 @@ class CalendarHandle extends StatelessWidget {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: AppColors.textMuted,
+              color: AppPalette.of(context).muted,
               borderRadius: BorderRadius.circular(2),
             ),
           ),

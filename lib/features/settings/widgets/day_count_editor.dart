@@ -96,7 +96,7 @@ class _DayCountEditorState extends State<DayCountEditor> {
           max: widget.max.toDouble(),
           divisions: widget.max - widget.min,
           activeColor: accent,
-          inactiveColor: AppColors.popupField,
+          inactiveColor: AppPalette.of(context).field,
           onChanged: (value) => _set(value.round()),
         ),
         if (note != null) ...[
@@ -104,7 +104,8 @@ class _DayCountEditorState extends State<DayCountEditor> {
           Text(
             note,
             textAlign: TextAlign.center,
-            style: AppTextStyles.agendaEventDetail,
+            style: AppTextStyles.agendaEventDetail
+                .copyWith(color: AppPalette.of(context).detail),
           ),
         ],
       ],
@@ -141,7 +142,7 @@ class _StepButton extends StatelessWidget {
           width: 48,
           height: 48,
           child: Material(
-            color: AppColors.popupField,
+            color: AppPalette.of(context).field,
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),

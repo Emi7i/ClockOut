@@ -83,6 +83,22 @@ void main() {
     expect(normal.type, LogType.normal);
   });
 
+  test('themed: the same cat in the light art for Light, untouched for Dark', () {
+    for (final cat in [
+      CatAssets.vacation,
+      CatAssets.remoteWork,
+      CatAssets.bonusTime,
+      CatAssets.earlyLeave,
+      CatAssets.worker,
+    ]) {
+      expect(CatAssets.themed(cat, light: false), cat);
+      final light = CatAssets.themed(cat, light: true);
+      expect(light, cat.replaceFirst('_dark.svg', '.svg'));
+      expect(light.contains('_dark'), isFalse);
+      expect(File(light).existsSync(), isTrue, reason: light);
+    }
+  });
+
   test('every referenced cat file exists (light and dark)', () {
     for (final path in [
       CatAssets.vacation,

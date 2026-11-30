@@ -58,7 +58,7 @@ class DeleteLogsButton extends StatelessWidget {
   void _confirm(BuildContext context) {
     showDialog<void>(
       context: context,
-      builder: (_) => SettingsDialog(
+      builder: (dialogContext) => SettingsDialog(
         title: 'Delete all logs?',
         confirmLabel: 'Delete',
         confirmColor: AppColors.negative,
@@ -66,7 +66,8 @@ class DeleteLogsButton extends StatelessWidget {
         child: Text(
           confirmMessage,
           textAlign: TextAlign.center,
-          style: AppTextStyles.agendaEventDetail,
+          style: AppTextStyles.agendaEventDetail
+              .copyWith(color: AppPalette.of(dialogContext).detail),
         ),
       ),
     );

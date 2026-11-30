@@ -216,6 +216,10 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     widget.onClose();
   }
 
+  // The colours of the look in effect (Light or Dark), and the popup's label.
+  AppPalette get _p => AppPalette.of(context);
+  TextStyle get _label => AppTextStyles.popupLabel.copyWith(color: _p.text);
+
   String _timeText(TimeOfDay? t) => t == null
       ? ''
       : DateFormatter.clockTime(_at(_day, t), is12Hour: _is12Hour);
@@ -230,9 +234,10 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     final hint = _problem ?? _note;
 
     return Material(
-      color: AppColors.calendarBackground,
+      color: _p.screen,
       elevation: 12,
-      shadowColor: Colors.black,
+      // Softer on the white look, where a black shadow would be heavy.
+      shadowColor: _p.isLight ? const Color(0x66000000) : Colors.black,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: accent.withValues(alpha: 0.35)),
@@ -249,7 +254,8 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
                 children: [
                   Text(
                     _isEditing ? 'Edit log' : 'Add log',
-                    style: AppTextStyles.popupTitle,
+                    style:
+                        AppTextStyles.popupTitle.copyWith(color: _p.text),
                   ),
                   const SizedBox(height: 10),
                   Container(
@@ -263,7 +269,7 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
                   const SizedBox(height: 12),
 
                   // ── Type ──────────────────────────────────
-                  const Text('Type:', style: AppTextStyles.popupLabel),
+                  Text('Type:', style: _label),
                   const SizedBox(height: 4),
                   LogTypeSlider(selected: _type, onChanged: _setType),
                   const SizedBox(height: 14),
@@ -294,7 +300,7 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
                                 fontSize: 9,
                                 color: _problem != null
                                     ? AppColors.negative
-                                    : AppColors.textMuted,
+                                    : _p.muted,
                               ),
                             ),
                           ),
@@ -308,11 +314,14 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
                       _Field(
                         width: 83,
                         height: 31,
-                        color: AppColors.popupCancel,
+                        color: _p.cancel,
                         onTap: widget.onClose,
-                        child: const Center(
-                          child:
-                              Text('Cancel', style: AppTextStyles.popupButton),
+                        child: Center(
+                          child: Text(
+                            'Cancel',
+                            style: AppTextStyles.popupButton
+                                .copyWith(color: _p.text),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 9),
@@ -378,7 +387,7 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
           child: Center(
             child: Text(
               DateFormatter.weekdaySlashDate(_day),
-              style: AppTextStyles.popupLabel,
+              style: _label,
             ),
           ),
         ),
@@ -406,7 +415,7 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
       key: const ValueKey('remote'),
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Text('Date:', style: AppTextStyles.popupLabel),
+        Text('Date:', style: _label),
         const SizedBox(height: 4),
         _dateRow(accent),
       ],
@@ -486,13 +495,18 @@ class _BankToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onChanged(!value),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Use time from bank', style: AppTextStyles.popupLabel),
+          Text(
+            'Use time from bank',
+            style: AppTextStyles.popupLabel.copyWith(color: palette.text),
+          ),
           const SizedBox(width: 8),
           AnimatedContainer(
             duration: const Duration(milliseconds: 150),
@@ -501,15 +515,15 @@ class _BankToggle extends StatelessWidget {
             padding: const EdgeInsets.all(2),
             alignment: value ? Alignment.centerRight : Alignment.centerLeft,
             decoration: BoxDecoration(
-              color: value ? accent : AppColors.popupField,
+              color: value ? accent : palette.field,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const DecoratedBox(
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AppColors.calendarText,
+                color: palette.textSoft,
                 shape: BoxShape.circle,
               ),
-              child: SizedBox(width: 12, height: 12),
+              child: const SizedBox(width: 12, height: 12),
             ),
           ),
         ],
@@ -532,16 +546,19 @@ class _LabeledField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style =
+        AppTextStyles.popupLabel.copyWith(color: AppPalette.of(context).text);
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: AppTextStyles.popupLabel),
+        Text(label, style: style),
         const SizedBox(height: 4),
         _Field(
           width: 81,
           height: 24,
           onTap: onTap,
-          child: Center(child: Text(text, style: AppTextStyles.popupLabel)),
+          child: Center(child: Text(text, style: style)),
         ),
       ],
     );
@@ -554,7 +571,9 @@ class _Field extends StatelessWidget {
   final double height;
   final Widget child;
   final VoidCallback onTap;
-  final Color color;
+
+  /// The fill; the look's field colour when not given.
+  final Color? color;
   final bool enabled;
 
   const _Field({
@@ -562,7 +581,7 @@ class _Field extends StatelessWidget {
     required this.height,
     required this.child,
     required this.onTap,
-    this.color = AppColors.popupField,
+    this.color,
     this.enabled = true,
   });
 
@@ -574,7 +593,7 @@ class _Field extends StatelessWidget {
         width: width,
         height: height,
         child: Material(
-          color: color,
+          color: color ?? AppPalette.of(context).field,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),

@@ -54,7 +54,7 @@ class SettingsScreen extends StatelessWidget {
             : Theme.of(context).colorScheme.primary;
 
         return Scaffold(
-          backgroundColor: AppColors.calendarBackground,
+          backgroundColor: AppPalette.of(context).screen,
           body: SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -152,8 +152,8 @@ class SettingsScreen extends StatelessWidget {
                                               Brightness.light
                                           ? AppColors.background
                                           : AppColors.textPrimary,
-                                  inactiveTrackColor: AppColors.popupField,
-                                  inactiveThumbColor: AppColors.textSecondary,
+                                  inactiveTrackColor: AppPalette.of(context).field,
+                                  inactiveThumbColor: AppPalette.of(context).detail,
                                 ),
                               ),
                             ]),
@@ -325,12 +325,15 @@ class SettingsScreen extends StatelessWidget {
                 Text(
                   colorToHex(tempColor,
                       includeHashSign: true, enableAlpha: false),
-                  style: AppTextStyles.agendaEventTitle,
+                  style: AppTextStyles.agendaEventTitle
+                      .copyWith(color: AppPalette.of(context).text),
                 ),
                 const SizedBox(height: AppDimensions.spaceMd),
-                const Align(
+                Align(
                   alignment: Alignment.centerLeft,
-                  child: Text('Recent', style: AppTextStyles.agendaEventDetail),
+                  child: Text('Recent',
+                      style: AppTextStyles.agendaEventDetail
+                          .copyWith(color: AppPalette.of(context).detail)),
                 ),
                 const SizedBox(height: AppDimensions.spaceXs),
                 Row(
@@ -347,8 +350,8 @@ class SettingsScreen extends StatelessWidget {
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: recent.toARGB32() == tempColor.toARGB32()
-                                  ? AppColors.textPrimary
-                                  : AppColors.border,
+                                  ? AppPalette.of(context).text
+                                  : AppPalette.of(context).border,
                               width: recent.toARGB32() == tempColor.toARGB32()
                                   ? 3
                                   : 1,
@@ -378,14 +381,15 @@ class SettingsScreen extends StatelessWidget {
     var understood = false;
     await showDialog<void>(
       context: context,
-      builder: (_) => SettingsDialog(
+      builder: (dialogContext) => SettingsDialog(
         title: 'Adjust bonus balance',
         confirmLabel: 'Continue',
         onConfirm: () => understood = true,
-        child: const Text(
+        child: Text(
           _bankWarning,
           textAlign: TextAlign.center,
-          style: AppTextStyles.agendaEventDetail,
+          style: AppTextStyles.agendaEventDetail
+              .copyWith(color: AppPalette.of(dialogContext).detail),
         ),
       ),
     );
@@ -504,7 +508,7 @@ class SettingsScreen extends StatelessWidget {
                   max: 180,
                   divisions: 179,
                   activeColor: state.accentColor,
-                  inactiveColor: AppColors.popupField,
+                  inactiveColor: AppPalette.of(context).field,
                   onChanged: (val) {
                     setState(() => tempDelay = val.toInt());
                   },
@@ -570,8 +574,8 @@ class _SettingsHeader extends StatelessWidget {
                     offset: Offset(0, -_arrowLift * s),
                     child: Text(
                       '<',
-                      style: AppTextStyles.settingsTitle
-                          .copyWith(fontSize: 40 * s),
+                      style: AppTextStyles.settingsTitle.copyWith(
+                          fontSize: 40 * s, color: AppPalette.of(context).text),
                     ),
                   ),
                 ),
@@ -588,7 +592,8 @@ class _SettingsHeader extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 'Settings',
-                style: AppTextStyles.settingsTitle.copyWith(fontSize: 40 * s),
+                style: AppTextStyles.settingsTitle.copyWith(
+                    fontSize: 40 * s, color: AppPalette.of(context).text),
               ),
             ),
           ),

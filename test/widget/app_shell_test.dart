@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:clock_app/app_shell.dart';
-import 'package:clock_app/common_widgets/common_widgets.dart';
+import 'package:clock_app/core/constants/constants.dart';
+import 'package:clock_app/domain/entities/app_theme_mode.dart';
 import 'package:clock_app/domain/repositories/log_repository.dart';
 import 'package:clock_app/domain/use_cases/adjust_bank_use_case.dart';
 import 'package:clock_app/domain/use_cases/get_logs_use_case.dart';
@@ -11,7 +12,6 @@ import 'package:clock_app/domain/use_cases/get_starting_balance_use_case.dart';
 import 'package:clock_app/features/calendar/screens/calendar_screen.dart';
 import 'package:clock_app/features/clock/bloc/clock_bloc.dart';
 import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
-import 'package:clock_app/features/clock/screens/alarm_ringing_screen.dart';
 import 'package:clock_app/features/clock/screens/home_screen.dart';
 import 'package:clock_app/features/logs/bloc/logs_bloc.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
@@ -59,6 +59,7 @@ void main() {
     WidgetTester tester, {
     ClockState? initial,
     Duration bankStart = Duration.zero,
+    AppThemeMode themeMode = AppThemeMode.dark,
   }) async {
     await tester.runAsync(() async {
       final dir = Platform.environment['FLUTTER_ROOT'] ?? '';
@@ -96,7 +97,7 @@ void main() {
       accentColor: Color(0xFF3685DF),
       is12HourFormat: true,
       alarmDelayMinutes: 15,
-    ));
+    ).copyWith(themeMode: themeMode));
     when(() => logsBloc.state).thenReturn(const LogsLoading());
     when(() => nightStats.state).thenReturn(NightStatsState());
     when(() => nightStats.refresh()).thenAnswer((_) async {});
@@ -150,16 +151,42 @@ void main() {
     verify(() => nightStats.refresh()).called(1);
   });
 
-  group('Settings', () {
-    testWidgets('has no bottom nav bar', (tester) async {
-      await pumpShell(tester);
+  // The Theme setting: Light applies to the Calendar and Settings only. The
+  // home scene never changes.
+  group('the Light theme', () {
+    AppPalette palette(WidgetTester tester, Type screen) =>
+        AppPalette.of(tester.element(find.byType(screen)));
+
+    testWidgets('makes Settings light, not the home scene', (tester) async {
+      await pumpShell(tester, themeMode: AppThemeMode.light);
+      expect(palette(tester, HomeScreen).isLight, isFalse);
+
       await tester.tap(find.bySemanticsLabel('Settings'));
       await tester.pump(const Duration(milliseconds: 500));
-
-      expect(find.byType(SettingsScreen), findsOneWidget);
-      expect(find.byType(AppNavBar), findsNothing);
+      expect(palette(tester, SettingsScreen).isLight, isTrue);
     });
 
+    testWidgets('makes the Calendar light', (tester) async {
+      await pumpShell(tester, themeMode: AppThemeMode.light);
+
+      await tester.tap(find.bySemanticsLabel('Calendar'));
+      // A new page is laid out off screen for a frame before it shows.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(CalendarScreen), findsOneWidget);
+      expect(palette(tester, CalendarScreen).isLight, isTrue);
+    });
+
+    testWidgets('Dark leaves every screen dark', (tester) async {
+      await pumpShell(tester);
+
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(palette(tester, SettingsScreen).isLight, isFalse);
+    });
+  });
+
+  group('Settings', () {
     testWidgets('the back button returns to the home scene', (tester) async {
       await pumpShell(tester);
       await tester.tap(find.bySemanticsLabel('Settings'));
@@ -336,7 +363,6 @@ void main() {
       emit(ringing());
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.byType(AlarmRingingScreen), findsNothing);
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.text('Stop alarm'), findsOneWidget);
     });
