@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+import 'dart:math' as math;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../domain/entities/log_entry.dart';
 import '../../../domain/use_cases/clock_in_use_case.dart';
@@ -20,6 +21,10 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
   final NotificationService _notificationService;
 
   static const Duration _shiftDuration = AppConstants.shiftDuration;
+
+  /// Must stay below the repeat pool size so a ringing slot is never reused.
+  /// Repeats are set ahead so they still ring while the app is dead.
+  static const int _repeatsAhead = 4;
 
   Timer? _ticker;
   StreamSubscription? _alertFiredSubscription;
@@ -85,6 +90,9 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
           _currentNotificationId = ringingId;
           _isRinging = true;
         }
+
+        // Alerts that rang while the app was dead scheduled nothing after them.
+        await scheduleNextAlarm();
 
         emit(_buildActiveState(active.clockedInAt, active.alarmEnabled));
       }
@@ -210,7 +218,7 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     if (state case ClockActive active) {
       // Switching the alarm silences the one that is ringing.
       _isRinging = false;
-      scheduleNextAlarm(override: true); // overrides current notif
+      scheduleNextAlarm();
       emit(_buildActiveState(active.clockedInAt, event.enabled));
     } else if (state case ClockIdle idle) {
       emit(ClockIdle(
@@ -254,37 +262,41 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     }
   }
 
-  void scheduleNextAlarm({bool override = false}) async {
+  /// Safe to call any time: scheduling again replaces what is already set.
+  Future<void> scheduleNextAlarm() async {
     try {
       final active = await _repository.getActiveSession();
       final settings = await _settingsRepository.getSettings();
       final endOfShift = active?.clockedInAt.add(_shiftDuration);
 
       // The 2 second buffer avoids a race with the shift-end alarm.
-      if (endOfShift!.isAfter(DateTime.now().add(const Duration(seconds: 2)))) {
+      final soon = DateTime.now().add(const Duration(seconds: 2));
+      if (endOfShift!.isAfter(soon)) {
         await _notificationService.scheduleShiftEndNotification(
           scheduledDate: endOfShift,
           delayMinutes: settings.alarmDelayMinutes,
           alarmEnabled: active!.alarmEnabled,
         );
-      } else {
-        final delay = Duration(minutes: settings.alarmDelayMinutes);
-        DateTime nextRepeat = endOfShift.add(delay);
+        return;
+      }
 
-        while (nextRepeat.isBefore(DateTime.now())) {
-          nextRepeat = nextRepeat.add(delay);
-        }
+      final delay = Duration(minutes: settings.alarmDelayMinutes);
+      if (delay <= Duration.zero) return;
 
-        _nextAlarmAt = nextRepeat;
-        var notifToSchedule =
-            override ? _currentNotificationId : _getNextRepeatId();
+      // Repeat k rings at the shift end + k * delay and always uses the same
+      // slot, so the app being dead or reopened never schedules it twice.
+      final overdue = soon.difference(endOfShift).inMicroseconds;
+      final first = math.max(
+          1, (overdue + delay.inMicroseconds - 1) ~/ delay.inMicroseconds);
+      final pool = NotificationService.repeatPoolId;
 
+      _nextAlarmAt = endOfShift.add(delay * first);
+      for (var k = first; k < first + _repeatsAhead; k++) {
         await _notificationService.scheduleRepeatNotification(
-          scheduledDate: nextRepeat,
+          scheduledDate: endOfShift.add(delay * k),
           delayMinutes: settings.alarmDelayMinutes,
           alarmEnabled: active!.alarmEnabled,
-          // Toggling the alarm overrides the current notification.
-          notificationId: notifToSchedule,
+          notificationId: pool[(k - 1) % pool.length],
         );
       }
     } catch (e) {
@@ -294,15 +306,6 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
 
   void stopActiveAlarm() async {
     await _notificationService.cancelNotification(_currentNotificationId);
-  }
-
-  /// Does not change _currentNotificationId.
-  int _getNextRepeatId() {
-    if (_currentNotificationId >= NotificationService.repeatPoolId.last) {
-      return NotificationService.repeatPoolId[0];
-    } else {
-      return _currentNotificationId + 1;
-    }
   }
 
   ClockActive _buildActiveState(DateTime clockedInAt, bool alarmEnabled) {

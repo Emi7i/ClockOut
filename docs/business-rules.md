@@ -99,8 +99,14 @@ Alarm sound and notifications are decoupled:
   notification.
 - **"Stop alarm"** silences the current ring but keeps the user clocked in;
   the countdown to the next repeat continues and the sign becomes "End shift".
-- The loop survives app kills: dismissing a notification while the app is dead
-  reads its payload (delay, sound preference) and schedules the next repeat.
+- The loop survives app kills because the next few repeats are always set
+  ahead (`ClockBloc.scheduleNextAlarm`), not scheduled when one fires: no Dart
+  runs when the app is dead. Repeat k rings at shift end + k × delay and always
+  uses the slot `repeatPoolId[(k - 1) % pool size]`, so scheduling again (app
+  start, resume, an alert firing, toggling the alarm) replaces instead of
+  duplicating. Opening the app tops the window up again. Only a Settings →
+  Force stop breaks the loop: Android cancels the app's alarms until it is
+  opened.
 - The active session and alarm toggle are persisted in SQLite, so reopening
   the app resumes the countdown and re-syncs alarms.
 
