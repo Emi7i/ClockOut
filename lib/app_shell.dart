@@ -15,20 +15,6 @@ import '../features/settings/bloc/bank_balance_cubit.dart';
 import '../features/settings/bloc/settings_bloc.dart';
 import '../features/settings/screens/settings_screen.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  APP SHELL
-///  Top-level widget that owns navigation state and switches
-///  between screens.  All BLoCs are provided here so they survive
-///  screen changes.
-///
-///  Navigation map:
-///    Home scene  →  Clock In  /  Clocked In  (driven by ClockBloc state)
-///    Calendar is a route pushed over it (the calendar icon of the top bar).
-///    Settings is an overlay over it (the gear of the top bar).
-///
-///  The Calendar and Settings follow the user's "Theme" (Light / Dark, see
-///  [ScreenTheme]); the home scene is always itself.
-/// ─────────────────────────────────────────────────────────────
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -43,7 +29,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Initial sync on app start
     context.read<ClockBloc>().add(const ClockStarted());
   }
 
@@ -56,7 +41,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // Sync state whenever app comes back to foreground
+      // Sync state whenever the app comes back to foreground.
       context.read<ClockBloc>().add(const ClockStarted());
     }
   }
@@ -74,9 +59,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         child: const _Themed(child: CalendarScreen()),
       ),
     ))
-        // Logs may have been added, edited or deleted in the calendar (a
-        // remote day moves the Remote comet, a bonus changes the moon): the
-        // home scene underneath is still alive, so calculate its stats again.
+        // Logs may have changed in the calendar: the home scene underneath is
+        // still alive, so calculate its stats again.
         .then((_) => nightStats.refresh());
   }
 
@@ -94,8 +78,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return BlocListener<ClockBloc, ClockState>(
-      // The "Stop alarm" sign lives on the home scene, so when an alarm starts
-      // to ring bring that scene to the front: close the calendar and Settings.
+      // The "Stop alarm" sign lives on the home scene: close the calendar and
+      // Settings.
       listenWhen: (previous, current) =>
           !_isRinging(previous) && _isRinging(current),
       listener: (context, state) {
@@ -107,19 +91,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   Widget _buildBody() {
-    // ── Settings overlay ──────────────────────────────────
-    // Settings is a flag, not a route, and has no nav bar: the system back
-    // gesture closes it instead of leaving the app.
+    // Settings is a flag, not a route: the system back gesture closes it
+    // instead of leaving the app.
     if (_showSettings) {
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _closeSettings();
         },
-        // The cubit that changes the bonus balance lives as long as the
-        // Settings screen does. Not lazy: nothing on the screen looks it up
-        // until the user taps "Adjust bonus balance", and it must have read
-        // the balance by then.
+        // Not lazy: nothing looks it up until "Adjust bonus balance" is tapped,
+        // and it must have read the balance by then.
         child: BlocProvider(
           lazy: false,
           create: (context) => BankBalanceCubit(
@@ -127,8 +108,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             getStartingBalance: context.read<GetStartingBalanceUseCase>(),
             adjustBank: context.read<AdjustBankUseCase>(),
           )..load(),
-          // The alarm sound is the clock's setting (the home scene's Alarm
-          // button is the same switch), so the switch in Settings reads and
+          // The alarm sound is the clock's setting, so the Settings switch
           // flips it through ClockBloc.
           child: BlocBuilder<ClockBloc, ClockState>(
             // Not on every tick of a running shift.
@@ -148,7 +128,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       );
     }
 
-    // ── Home scene ────────────────────────────────────────
     return _ClockTabSwitcher(
       onSettingsTap: _openSettings,
       onCalendarTap: _openCalendar,
@@ -156,9 +135,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 }
 
-/// Gives the screen below the user's Light / Dark "Theme" (see [ScreenTheme]),
-/// and follows it live: picking another one in Settings changes Settings at
-/// once. Only the Calendar and Settings are wrapped, never the home scene.
+/// Gives the Calendar and Settings (never the home scene) the user's Light /
+/// Dark theme.
 class _Themed extends StatelessWidget {
   final Widget child;
   const _Themed({required this.child});
@@ -176,8 +154,6 @@ class _Themed extends StatelessWidget {
       s is SettingsLoaded && s.themeMode == AppThemeMode.light;
 }
 
-/// Shows the [HomeScreen] scene for both clock states (it reads the
-/// [ClockBloc] itself), and a spinner / error while loading.
 class _ClockTabSwitcher extends StatelessWidget {
   final VoidCallback onSettingsTap;
   final VoidCallback onCalendarTap;

@@ -2,12 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// An ellipse (or circle) drawn as real vector dashes that keep sliding
-/// along it.
-///
-/// [turns] is the progress around the ring as a fraction of a full turn (any
-/// value; it wraps). Dashes and gaps are equal and evenly spaced along the
-/// arc length, so changing [turns] looks like the dashes travelling.
 class DashedRing extends StatelessWidget {
   final Offset center;
   final double radiusX;

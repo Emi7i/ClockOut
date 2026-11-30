@@ -6,13 +6,11 @@ import '../../../domain/entities/log_entry.dart';
 import 'log_event_row.dart';
 import 'no_event_row.dart';
 
-/// A day header strip followed by that day's log (or "No event").
 class AgendaSection extends StatelessWidget {
   final DateTime day;
   final DateTime today;
   final LogEntry? log;
 
-  /// Called with the log when its edit pen is tapped.
   final void Function(LogEntry log)? onEdit;
 
   const AgendaSection({

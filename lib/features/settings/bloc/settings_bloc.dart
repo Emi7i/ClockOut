@@ -8,14 +8,8 @@ import '../../../domain/repositories/user_settings_repository.dart';
 part 'settings_event.dart';
 part 'settings_state.dart';
 
-/// Maximum number of distinct recently-picked accent colours to remember.
 const int _maxRecentColors = 5;
 
-/// ─────────────────────────────────────────────────────────────
-///  SETTINGS BLOC
-///  Manages accent colour, clock format, theme, alarm delay, vacation days a
-///  year and remote days a week.
-/// ─────────────────────────────────────────────────────────────
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final UserSettingsRepository _settingsRepo;
 
@@ -120,8 +114,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     }
   }
 
-  /// Shows [updated] and writes the WHOLE settings row. Every handler goes
-  /// through here so none can forget a field and quietly reset it.
+  /// Writes the WHOLE settings row. Every handler goes through here so none can
+  /// forget a field and reset it.
   Future<void> _save(
     SettingsLoaded updated,
     Emitter<SettingsState> emit,
@@ -139,8 +133,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     ));
   }
 
-  /// Moves [newColorHex] to the front of [current], removing any earlier
-  /// occurrence, and caps the result at [_maxRecentColors].
   List<int> _withRecentColor(List<int> current, int newColorHex) {
     final updated = [newColorHex, ...current.where((c) => c != newColorHex)];
     return updated.take(_maxRecentColors).toList();

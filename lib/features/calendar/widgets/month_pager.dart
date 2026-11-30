@@ -7,19 +7,15 @@ import '../bloc/calendar_bloc.dart';
 import 'day_cell.dart';
 import 'sensitive_page_physics.dart';
 
-/// Horizontally swipeable months, Sunday–Saturday.
-///
 /// [expansion] runs from 1 (whole month) to 0 (only the selected week).
 class MonthPager extends StatefulWidget {
   final Animation<double> expansion;
 
   const MonthPager({super.key, required this.expansion});
 
-  /// Height of one week row. Leaves room for a cat above each number.
   static const double rowHeight = 68;
   static const double weekdayLabelsHeight = 28;
 
-  /// Pager height for [weeks] rows at [expansion] (0–1).
   static double heightFor(double weeks, double expansion) =>
       weekdayLabelsHeight + rowHeight + (weeks - 1) * rowHeight * expansion;
 
@@ -28,7 +24,6 @@ class MonthPager extends StatefulWidget {
 }
 
 class _MonthPagerState extends State<MonthPager> {
-  /// Page the pager starts on; months are offsets from [_baseMonth].
   static const int _initialPage = 1200;
 
   late final DateTime _baseMonth;

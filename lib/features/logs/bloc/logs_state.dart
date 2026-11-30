@@ -11,13 +11,10 @@ final class LogsLoading extends LogsState {
 final class LogsLoaded extends LogsState {
   final List<LogEntry> entries;
 
-  /// Hours worked this period (week or month, see [isWeeklyView]).
   final double hoursWorked;
 
-  /// Target hours for the period.
   final double hoursTarget;
 
-  /// Whether the donut chart is showing weekly or monthly stats.
   final bool isWeeklyView;
 
   const LogsLoaded({

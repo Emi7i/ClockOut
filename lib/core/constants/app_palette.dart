@@ -1,55 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  APP PALETTE
-///  The colours of the screens that have a Light and a Dark look: the Calendar
-///  and Settings (and their popups and dialogs). The user picks the look in
-///  Settings → "Theme".
-///
-///  [dark] is the app's own look (it is exactly the `AppColors` those screens
-///  always used); [light] is a white screen with black text. A screen reads the
-///  palette with [AppPalette.of]; with none above it, that is [dark]. The home
-///  scene never reads it, so it looks the same whatever the user picked.
-///
-///  The user's accent colour is not here: it is
-///  `Theme.of(context).colorScheme.primary` in both looks.
-/// ─────────────────────────────────────────────────────────────
+/// The colours of the Calendar and Settings screens, which have a Light and a
+/// Dark look. The home scene never reads it.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
-  /// Which look this is (picks the light cat art, for one).
   final bool isLight;
 
-  /// The screen behind everything, and the popups that sit on it.
   final Color screen;
 
-  /// The strip over each day of the agenda.
   final Color header;
 
-  /// An agenda row.
   final Color row;
 
-  /// A Settings card.
   final Color card;
 
-  /// A field, a slider track, a switch track.
   final Color field;
 
-  /// The grey "Cancel" button.
   final Color cancel;
 
-  /// Hairlines.
   final Color border;
 
-  /// Main text, a little softer text (calendar numbers, the day strips), the
-  /// quieter detail lines, and the faintest text.
   final Color text;
   final Color textSoft;
   final Color detail;
   final Color muted;
 
-  /// The Settings section names, and where the line under them starts (it
-  /// fades to nothing).
   final Color section;
   final Color sectionLine;
 
@@ -70,7 +46,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.sectionLine,
   });
 
-  /// The look the app has always had.
   static const AppPalette dark = AppPalette(
     isLight: false,
     screen: AppColors.calendarBackground,
@@ -88,7 +63,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     sectionLine: AppColors.settingSectionLine,
   );
 
-  /// A white screen with black text.
   static const AppPalette light = AppPalette(
     isLight: true,
     screen: Color(0xFFFFFFFF),
@@ -106,7 +80,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     sectionLine: Color(0xFF000000),
   );
 
-  /// The palette in effect here: the one a screen's theme carries, or [dark].
   static AppPalette of(BuildContext context) =>
       Theme.of(context).extension<AppPalette>() ?? dark;
 

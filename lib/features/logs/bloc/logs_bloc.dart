@@ -6,12 +6,6 @@ import '../../../domain/repositories/log_repository.dart';
 part 'logs_event.dart';
 part 'logs_state.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  LOGS BLOC
-///  Handles log list fetching, deleting all logs, and the
-///  weekly/monthly stats toggle. (Adding, editing and deleting single
-///  logs happens in the calendar's add/edit widget.)
-/// ─────────────────────────────────────────────────────────────
 class LogsBloc extends Bloc<LogsEvent, LogsState> {
   final GetLogsUseCase _getLogs;
   final LogRepository _repository;
@@ -71,8 +65,7 @@ class LogsBloc extends Bloc<LogsEvent, LogsState> {
     }
   }
 
-  /// Sums worked hours for entries dated within the current calendar
-  /// week (Monday through today) or month (1st through today).
+  /// Week is Monday through today, month is the 1st through today.
   double _hoursWorkedFor(List<LogEntry> entries, bool isWeeklyView) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);

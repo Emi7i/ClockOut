@@ -1,9 +1,6 @@
 import '../entities/log_entry.dart';
 import '../repositories/log_repository.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  GET LOGS USE CASE
-/// ─────────────────────────────────────────────────────────────
 class GetLogsUseCase {
   final LogRepository _repository;
 

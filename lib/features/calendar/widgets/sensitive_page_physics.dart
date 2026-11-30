@@ -1,15 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Page snapping that turns the page after only a short drag (or any flick),
-/// instead of requiring the page to be dragged past halfway.
-///
-/// Use with `PageView(pageSnapping: false)` — the default snapping would
-/// otherwise wrap this physics and take over.
+/// Turns the page after a short drag or any flick. Use with
+/// `PageView(pageSnapping: false)`, or the default snapping wraps this physics
+/// and takes over.
 class SensitivePagePhysics extends ScrollPhysics {
-  /// The page the current drag started on.
   final int Function() startPage;
 
-  /// Fraction of a page that must be dragged before it turns.
   final double switchFraction;
 
   const SensitivePagePhysics({

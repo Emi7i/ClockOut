@@ -9,8 +9,6 @@ import '../widgets/calendar_header.dart';
 import '../widgets/daily_agenda.dart';
 import '../widgets/month_pager.dart';
 
-/// Month calendar (swipe to change month, drag the handle to condense it
-/// to one week) with a scrollable agenda of logs below.
 /// Expects a [CalendarBloc] above it in the tree.
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -26,7 +24,6 @@ class _CalendarScreenState extends State<CalendarScreen>
   /// Lets the agenda's edit pens open the add/edit popup.
   final _launcher = GlobalKey<AddLogLauncherState>();
 
-  /// 1 = full month, 0 = a single week.
   late final AnimationController _expansion = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 250),

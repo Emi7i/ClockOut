@@ -1,7 +1,3 @@
-/// ─────────────────────────────────────────────────────────────
-///  LOG DTO
-///  Data Transfer Object for the Logs table in SQLite.
-/// ─────────────────────────────────────────────────────────────
 class LogDto {
   final int? id;
   final String dateAdded;
@@ -23,7 +19,6 @@ class LogDto {
     this.vacation = 0,
   });
 
-  /// Convert from Map (SQLite result)
   factory LogDto.fromMap(Map<String, dynamic> map) {
     return LogDto(
       id: map['log_id'] as int?,
@@ -37,7 +32,6 @@ class LogDto {
     );
   }
 
-  /// Convert to Map for insertion/update
   Map<String, dynamic> toMap() {
     return {
       if (id != null) 'log_id': id,

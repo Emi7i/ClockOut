@@ -6,25 +6,17 @@ import 'curved_text.dart';
 import 'scene_layout.dart';
 import 'ufo_pose.dart';
 
-/// The caption curved above the dashed ring ("Feeding cats ..."), centred on
-/// the top of the ring, with its three dots coming and going in a loop.
-///
-/// [text] is the caption WITHOUT dots; when it changes (a new hour of the
-/// shift) the old one fades out as the new one fades in. An empty [text]
-/// shows nothing. The caption does not turn with the ring.
+/// Caption curved above the dashed ring, with its three dots looping. When
+/// [text] changes the old one fades out as the new fades in. Does not turn with
+/// the ring.
 class ShiftCaption extends StatefulWidget {
   final ValueListenable<String> text;
   final SceneLayout layout;
 
   const ShiftCaption({super.key, required this.text, required this.layout});
 
-  /// Gap between the ring's dashes and the text's baseline, in design pixels.
-  /// Measured on the Figma frame: the letters end about 14 px above the
-  /// dashed line.
   static const double gap = 14;
 
-  /// Text size in design pixels. Figma draws it at 16; it is 2 bigger here to
-  /// read better.
   static const double fontSize = 18;
 
   @override
@@ -33,7 +25,6 @@ class ShiftCaption extends StatefulWidget {
 
 class _ShiftCaptionState extends State<ShiftCaption>
     with SingleTickerProviderStateMixin {
-  /// 0..1, looping: how far along the dots' none → . → .. → ... cycle.
   late final AnimationController _dots = AnimationController(
     vsync: this,
     duration: AppConstants.captionDotsLoop,
@@ -68,7 +59,6 @@ class _ShiftCaptionState extends State<ShiftCaption>
   }
 }
 
-/// One caption on its arc. The glyphs are measured once per screen size.
 class _CaptionArc extends StatefulWidget {
   final String text;
   final SceneLayout layout;

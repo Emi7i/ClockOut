@@ -4,11 +4,7 @@ import '../../../domain/entities/log_entry.dart';
 import '../bloc/calendar_bloc.dart';
 import 'agenda_section.dart';
 
-/// Scrollable, date-ordered list of every day in the visible month (with or
-/// without logs). Selecting a day in the calendar scrolls to that day;
-/// swiping to another month swaps the list to that month.
 class DailyAgenda extends StatefulWidget {
-  /// Called with a log when its edit pen is tapped.
   final void Function(LogEntry log) onEdit;
 
   const DailyAgenda({super.key, required this.onEdit});
@@ -32,7 +28,6 @@ class _DailyAgendaState extends State<DailyAgenda> {
   GlobalKey _keyFor(DateTime day) =>
       _sectionKeys.putIfAbsent(day, GlobalKey.new);
 
-  /// Every day of [month]. Days without logs show "No event".
   List<DateTime> _daysFor(DateTime month) {
     final count = DateTime(month.year, month.month + 1, 0).day;
     return [
@@ -46,7 +41,7 @@ class _DailyAgendaState extends State<DailyAgenda> {
 
     if (!monthChanged) return _jumpTo(state.selectedDay, animate: true);
 
-    // New month: start at today if it's in this month, otherwise the 1st.
+    // New month: start at today if it is in this month, otherwise the 1st.
     final today = state.today;
     final todayInMonth = today.year == state.visibleMonth.year &&
         today.month == state.visibleMonth.month;

@@ -12,12 +12,6 @@ import '../../../core/constants/constants.dart';
 part 'clock_event.dart';
 part 'clock_state.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  CLOCK BLOC
-///  Orchestrates Clock In / Clocked In screen logic.
-///  Emits a [ClockTicked] every second while clocked in so the
-///  countdown and time display stay live.
-/// ─────────────────────────────────────────────────────────────
 class ClockBloc extends Bloc<ClockEvent, ClockState> {
   final ClockInUseCase _clockIn;
   final ClockOutUseCase _clockOut;
@@ -67,8 +61,6 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     });
   }
 
-  // ── Handlers ──────────────────────────────────────────────
-
   Future<void> _onStarted(
     ClockStarted event,
     Emitter<ClockState> emit,
@@ -76,9 +68,7 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     try {
       final active = await _repository.getActiveSession();
       if (active == null) {
-        // (This also runs whenever the app comes back to the foreground: the
-        // Alarm button keeps what it was set to. When the app has just been
-        // opened there is nothing to keep, so it is what was saved last time.)
+        // Also runs on app resume: the Alarm button keeps its setting.
         emit(ClockIdle(
           currentTime: DateTime.now(),
           alarmEnabled: switch (state) {
@@ -89,8 +79,7 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
       } else {
         _startTicker();
 
-        // Recover ringing state in case the app was killed/backgrounded
-        // while an alert was firing.
+        // Recover the ringing state if the app was killed while an alert fired.
         final ringingId = await _notificationService.currentlyRingingId();
         if (ringingId != null) {
           _currentNotificationId = ringingId;
@@ -113,7 +102,7 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
       final bool initialAlarmEnabled =
           state is ClockIdle ? (state as ClockIdle).alarmEnabled : false;
 
-      // One entry per day: if today already has one, ask before starting.
+      // One log per day: if today has one, ask before starting.
       if (!event.confirmedReplace) {
         final existing = await _repository.logOnDay(DateTime.now());
         if (existing != null) {
@@ -158,9 +147,8 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
       final activeState = state as ClockActive;
       await _repository.updateActiveClockInTime(event.newTime);
 
-      // This stops every alarm, one that is ringing included, so the shift is
-      // no longer ringing and the old "next alarm" no longer counts. (The
-      // shift can be edited from the "End shift" and "Stop alarm" screens.)
+      // Editing the start stops every alarm, so clear the ringing flag and the
+      // old next alarm.
       await _notificationService.cancelAllShiftNotifications();
       _isRinging = false;
       _nextAlarmAt = null;
@@ -177,8 +165,8 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     Emitter<ClockState> emit,
   ) async {
     try {
-      // The Alarm button is always on screen, so it keeps its setting when the
-      // shift ends instead of switching itself off.
+      // The Alarm button is always on screen, so its setting survives the shift
+      // ending.
       final alarmEnabled = switch (state) {
         ClockActive(:final alarmEnabled) => alarmEnabled,
         _ => false,
@@ -213,17 +201,14 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     AlarmToggled event,
     Emitter<ClockState> emit,
   ) async {
-    // Remembered for the next shift and the next time the app opens: the Alarm
-    // button and the "Alarm sound" switch in Settings are the same setting.
+    // Remembered for the next shift and app start (same setting as the Settings
+    // switch).
     await _settingsRepository.setAlarmSoundEnabled(event.enabled);
-    // ... and for the shift that is running (a no-op when there is none).
     await _repository.setAlarmSound(enabled: event.enabled);
-    // cancel the current notif gracefully
     stopActiveAlarm();
 
     if (state case ClockActive active) {
-      // Switching the alarm silences the one that is ringing, so the sign must
-      // not keep saying "Stop alarm".
+      // Switching the alarm silences the one that is ringing.
       _isRinging = false;
       scheduleNextAlarm(override: true); // overrides current notif
       emit(_buildActiveState(active.clockedInAt, event.enabled));
@@ -236,23 +221,14 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
   }
 
   Future<void> _onAlertFired(AlertFired event, Emitter<ClockState> emit) async {
-    // Sync to the id that actually just rang — don't trust whatever was
-    // last set on a manual stop, since the user may have missed dismissing
-    // one or more repeats in between.
-    //
-    // Note: we deliberately don't cancel other pool ids here. Calling
-    // Alarm.stop() on an unrelated id reaches into the same native alarm
-    // service that's ringing the real alert, and on a cold start (e.g. the
-    // screen was locked and the full-screen intent just relaunched the app)
-    // that races with the media player spinning up and can tear the whole
-    // service down a second in, killing the real alarm's vibration/sound.
-    // allowAlarmOverlap on AlarmService already guarantees the newest alert
-    // rings regardless of a stale previous one.
+    // Sync to the id that just rang, not the last manual stop: repeats may have
+    // been missed. Other pool ids are deliberately not cancelled: Alarm.stop()
+    // on an unrelated id can tear down the native service ringing the real
+    // alert on a cold start. allowAlarmOverlap already makes the newest alert
+    // ring.
     _currentNotificationId = event.id;
     _notificationService.showAlertFiredNotification(DateTime.now());
 
-    // Both the sound and vibration-only variants are real alarms now, so the
-    // ringing screen should show either way, not just when sound is on.
     _isRinging = true;
 
     if (state case ClockActive active) {
@@ -267,10 +243,8 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     }
   }
 
-  // ── Helpers ───────────────────────────────────────────────
-
-  /// The alarm sound the user last chose. A preference that cannot be read is
-  /// not worth an error screen: off (a silent notification) is the safe answer.
+  /// An unreadable preference is not worth an error screen: off is the safe
+  /// answer.
   Future<bool> _savedAlarmSound() async {
     try {
       return await _settingsRepository.getAlarmSoundEnabled();
@@ -280,15 +254,13 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     }
   }
 
-  /// This function schedules the next alarm automatically
   void scheduleNextAlarm({bool override = false}) async {
     try {
       final active = await _repository.getActiveSession();
       final settings = await _settingsRepository.getSettings();
       final endOfShift = active?.clockedInAt.add(_shiftDuration);
 
-      // If shift hasn't ended yet, schedule a shift end alarm
-      // We need a buffer of 2 seconds to avoid race condition
+      // The 2 second buffer avoids a race with the shift-end alarm.
       if (endOfShift!.isAfter(DateTime.now().add(const Duration(seconds: 2)))) {
         await _notificationService.scheduleShiftEndNotification(
           scheduledDate: endOfShift,
@@ -311,7 +283,7 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
           scheduledDate: nextRepeat,
           delayMinutes: settings.alarmDelayMinutes,
           alarmEnabled: active!.alarmEnabled,
-          // Alarm toggle needs to override current notif
+          // Toggling the alarm overrides the current notification.
           notificationId: notifToSchedule,
         );
       }
@@ -324,10 +296,8 @@ class ClockBloc extends Bloc<ClockEvent, ClockState> {
     await _notificationService.cancelNotification(_currentNotificationId);
   }
 
-  /// This function just returns what should be the next notif id
-  /// It doesn't change the _currentNotificationId
+  /// Does not change _currentNotificationId.
   int _getNextRepeatId() {
-    // If _currentNotificationId == 4 return 2
     if (_currentNotificationId >= NotificationService.repeatPoolId.last) {
       return NotificationService.repeatPoolId[0];
     } else {

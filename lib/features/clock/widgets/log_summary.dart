@@ -1,8 +1,6 @@
 import '../../../core/utils/date_formatter.dart';
 import '../../../domain/entities/log_entry.dart';
 
-/// A one-line description of a day's log, for asking whether to replace it:
-/// "Remote work", "Vacation" or "Worked 07:58 – 16:03 (+30)".
 String logSummary(LogEntry log, {required bool is12Hour}) {
   switch (log.type) {
     case LogType.remote:

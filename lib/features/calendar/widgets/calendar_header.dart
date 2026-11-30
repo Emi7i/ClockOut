@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
 import '../../../core/utils/date_formatter.dart';
 
-/// Month title with a collapse chevron, plus the overflow menu button.
 class CalendarHeader extends StatelessWidget {
   final DateTime month;
   final VoidCallback? onMoreTap;

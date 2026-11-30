@@ -1,8 +1,3 @@
-/// ─────────────────────────────────────────────────────────────
-///  DATE FORMATTER
-///  Central place for all date/time display logic.
-///  Swap format strings here — UI updates automatically.
-/// ─────────────────────────────────────────────────────────────
 abstract final class DateFormatter {
   /// e.g. "8:55 am" (12-hour) or "08:55" (24-hour).
   static String clockTime(DateTime dt, {bool is12Hour = true}) {

@@ -17,24 +17,12 @@ import '../widgets/settings_dialog.dart';
 import '../widgets/settings_section_header.dart';
 import '../widgets/delete_logs_button.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  SETTINGS SCREEN
-///  Dressed from the Figma "Settings screen mock" (node 118:646): a white "<"
-///  and title, then four sections ("> ui", "> shift timer",
-///  "> work rules", "> other"), each a list of dark setting cards. The delete
-///  button (still red) is the last item of "> other".
-///  There is no bottom nav bar: the "<", or the system back gesture
-///  (handled by `AppShell`), leaves.
-///
-///  Everything is laid out in the mock's design px (a 369-wide frame) and
-///  scaled by the screen's width, like the home scene's top bar.
-/// ─────────────────────────────────────────────────────────────
 class SettingsScreen extends StatelessWidget {
   final VoidCallback onBack;
 
-  /// Whether the alarm sound is on, and what to do when the user flips it. The
-  /// setting belongs to the clock (the home scene's Alarm button is the same
-  /// switch), which this feature may not know about, so `AppShell` hands both in.
+  /// The alarm sound belongs to the clock (the home scene's Alarm button is the
+  /// same switch), which this feature may not know about, so `AppShell` hands
+  /// both in.
   final bool alarmSoundEnabled;
   final ValueChanged<bool> onAlarmSoundChanged;
 
@@ -58,11 +46,9 @@ class SettingsScreen extends StatelessWidget {
           body: SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // Design px -> dp.
                 final s =
                     constraints.maxWidth / AppDimensions.settingsDesignWidth;
 
-                // The value at the right of a card, in the accent colour.
                 Widget value(String text) => Text(
                       text,
                       style: AppTextStyles.settingValue
@@ -72,15 +58,12 @@ class SettingsScreen extends StatelessWidget {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ── Header: white "<" + title ───────────────
                     _SettingsHeader(onBack: onBack, scale: s),
 
-                    // ── Sections ────────────────────────────────
                     Expanded(
                       child: SingleChildScrollView(
                         child: Column(
                           children: [
-                            // ── > ui ───────────────────────────
                             _section(s, 'ui', [
                               SettingsRow(
                                 icon: Icons.palette_outlined,
@@ -119,7 +102,6 @@ class SettingsScreen extends StatelessWidget {
                               ),
                             ]),
 
-                            // ── > shift timer ──────────────────
                             _section(s, 'shift timer', [
                               SettingsRow(
                                 icon: Icons.more_time_rounded,
@@ -131,9 +113,6 @@ class SettingsScreen extends StatelessWidget {
                                     ? value('+ ${state.alarmDelayMinutes}m')
                                     : null,
                               ),
-                              // The same switch as the Alarm button of the home
-                              // scene; the whole card flips it, like the clock
-                              // format.
                               SettingsRow(
                                 icon: Icons.volume_up_outlined,
                                 label: 'Alarm sound',
@@ -145,7 +124,7 @@ class SettingsScreen extends StatelessWidget {
                                   value: alarmSoundEnabled,
                                   onChanged: onAlarmSoundChanged,
                                   activeTrackColor: accentColor,
-                                  // Dark on a pale accent (lime), white otherwise.
+                                  // Dark on a pale accent, white otherwise.
                                   activeThumbColor:
                                       ThemeData.estimateBrightnessForColor(
                                                   accentColor) ==
@@ -158,11 +137,9 @@ class SettingsScreen extends StatelessWidget {
                               ),
                             ]),
 
-                            // ── > work rules ───────────────────
                             _section(s, 'work rules', [
-                              // No value on the right: the balance is not a
-                              // setting, and the dialog asks first (see
-                              // _adjustBonusBalance).
+                              // No value: the balance is not a setting, and the
+                              // dialog asks first.
                               SettingsRow(
                                 icon: Icons.account_balance_wallet_outlined,
                                 label: 'Adjust bonus balance',
@@ -196,7 +173,6 @@ class SettingsScreen extends StatelessWidget {
                               ),
                             ]),
 
-                            // ── > other ────────────────────────
                             _section(s, 'other', [
                               SettingsRow(
                                 icon: Icons.notification_important_outlined,
@@ -231,11 +207,6 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // ── Layout ────────────────────────────────────────────────
-
-  /// One section: its heading, then its cards, then the gap before the next
-  /// section. The heading starts further left than the cards but both end at
-  /// the same right edge, as in the mock. [s] is the screen's scale.
   static Widget _section(double s, String name, List<Widget> cards) {
     final right = (AppDimensions.settingsDesignWidth -
             AppDimensions.settingCardLeft -
@@ -266,14 +237,9 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // ── Helpers ───────────────────────────────────────────────
-
-  /// "Fix delayed alerts". Late alerts come from three things: no notification
-  /// permission, no exact-alarm permission, and Android's battery optimisation
-  /// putting the app to sleep (Doze), which is the usual culprit and the one
-  /// that needs asking for. Everything that is still missing is asked for; the
-  /// user always gets an answer, because when all of it is already granted
-  /// the system shows nothing and the button would look broken.
+  /// Asks for whatever is still missing (notifications, exact alarms, battery
+  /// optimisation, the usual culprit) and always answers, because when all is
+  /// granted the system shows nothing.
   void _requestAdvancedPermissions(BuildContext context) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     void say(String text) => messenger
@@ -287,14 +253,11 @@ class SettingsScreen extends StatelessWidget {
     if (Platform.isAndroid) {
       final exact = await Permission.scheduleExactAlarm.request();
       if (!exact.isGranted) {
-        // This permission can only be granted from system settings on
-        // most Android versions.
+        // Can only be granted from system settings on most Android versions.
         needsSystemSettings = true;
         allGranted = false;
       }
 
-      // Ask Android not to put the app to sleep. Shows the system's "Allow
-      // app to always run in the background?" prompt, unless already allowed.
       final battery = await Permission.ignoreBatteryOptimizations.request();
       if (!battery.isGranted) allGranted = false;
     }
@@ -315,8 +278,8 @@ class SettingsScreen extends StatelessWidget {
     final settingsBloc = context.read<SettingsBloc>();
     Color tempColor = state.accentColor;
 
-    // Always offer a quick way back to the app's original default, even if
-    // it's fallen out of (or never entered) the recently-picked history.
+    // Always offer a way back to the default accent, even if it fell out of the
+    // recent history.
     final swatches = [
       ...state.recentColors,
       if (!state.recentColors
@@ -339,13 +302,12 @@ class SettingsScreen extends StatelessWidget {
                 ColorPicker(
                   pickerColor: tempColor,
                   onColorChanged: (color) => setState(() => tempColor = color),
-                  // The picker's width is fixed; never wider than the room.
                   colorPickerWidth:
                       math.min(300, SettingsDialog.contentWidth(context)),
                   enableAlpha: false,
                   // The picker's own label is a Flutter-material dropdown that
                   // cannot find its Material under `material_ui` (it throws in
-                  // debug builds), so the hex code is plain text instead.
+                  // debug builds), so the hex code is plain text.
                   labelTypes: const [],
                   pickerAreaHeightPercent: 0.7,
                 ),
@@ -397,9 +359,6 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  /// Changing the balance changes what the Night moon and the calendar show, so
-  /// the user is asked first. Only "Continue" opens the dialog that takes the
-  /// numbers; Cancel (or tapping outside) ends here.
   Future<void> _adjustBonusBalance(BuildContext context) async {
     // Read before the dialog opens: a dialog is a sibling route of the app
     // shell, so it cannot find the cubit through its own context.
@@ -422,8 +381,8 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
 
-    // Opened from here, after the warning has closed: opening it from inside
-    // onConfirm would let the warning's own pop close the new dialog instead.
+    // Opened after the warning has closed: from inside onConfirm the warning's
+    // own pop would close the new dialog.
     if (!understood || !context.mounted) return;
     _showBankPicker(context, bank.state);
   }
@@ -436,8 +395,6 @@ class SettingsScreen extends StatelessWidget {
     final current = state.balance;
     if (current == null) return; // still being read
 
-    // Read before the dialog opens: a dialog is a sibling route of the app
-    // shell, so it cannot find the cubit through its own context.
     final bank = context.read<BankBalanceCubit>();
     Duration wanted = current;
 
@@ -460,8 +417,6 @@ class SettingsScreen extends StatelessWidget {
     if (state is! SettingsLoaded) return;
 
     final settingsBloc = context.read<SettingsBloc>();
-    // Untouched, this is still the current allowance: setting it again writes
-    // the same number.
     int days = state.annualVacationDays;
 
     showDialog<void>(
@@ -485,8 +440,6 @@ class SettingsScreen extends StatelessWidget {
     if (state is! SettingsLoaded) return;
 
     final settingsBloc = context.read<SettingsBloc>();
-    // Untouched, this is still the current allowance: setting it again writes
-    // the same number.
     int days = state.remoteDaysPerWeek;
 
     showDialog<void>(
@@ -550,24 +503,18 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-// ── Settings header ───────────────────────────────────────────
-/// A plain white "<" (text, not an image) and the white "Settings" title, placed
-/// as in the Figma mock (369-wide frame) and scaled by the screen's width. The
-/// "<" has the title's font and size, and a tap area of at least 48 dp centred
-/// on it.
+/// A white "<" typed as text, so it shares the title's font; tap area of at
+/// least 48 dp.
 class _SettingsHeader extends StatelessWidget {
   final VoidCallback onBack;
   final double scale;
 
   const _SettingsHeader({required this.onBack, required this.scale});
 
-  // Figma: where the arrow is centred, the title's left edge and its centre
-  // line; the first section heading starts at y=85.
   static const double _arrowCenterX = 42.6;
 
-  // Iceland draws its "<" low: measured, its middle sits 4.6 px under the middle
-  // of the title's letters (between the capital's and the lower case's), so the
-  // arrow is lifted by that to read as one line with the title.
+  // Iceland draws its "<" low, so it is lifted to read as one line with the
+  // title.
   static const double _arrowLift = 4.6;
   static const double _titleLeft = 91;
   static const double _titleCenterY = 38.5;
@@ -583,7 +530,6 @@ class _SettingsHeader extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // ── Back "<" ──────────────────────────────────
           Positioned(
             left: _arrowCenterX * s - tap / 2,
             top: _titleCenterY * s - tap / 2,
@@ -611,7 +557,6 @@ class _SettingsHeader extends StatelessWidget {
             ),
           ),
 
-          // ── Title ─────────────────────────────────────
           Positioned(
             left: _titleLeft * s,
             top: 0,

@@ -1,8 +1,3 @@
-/// ─────────────────────────────────────────────────────────────
-///  ACTIVE SESSION  –  Domain Entity
-///  Represents a single active clock-in session.
-///  Plain Dart: no framework dependencies.
-/// ─────────────────────────────────────────────────────────────
 class ActiveSession {
   final DateTime clockedInAt;
   final int? nextAlarmIn;

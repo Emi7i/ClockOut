@@ -7,7 +7,6 @@ import 'night_track_values.dart';
 import 'scene_layout.dart';
 import 'scene_timeline.dart';
 
-
 class NightReadout extends StatelessWidget {
   final Animation<double> scene;
   final NightTrackValues values;
@@ -20,7 +19,6 @@ class NightReadout extends StatelessWidget {
     required this.selected,
   });
 
-  /// Cross-fade between two bodies' texts.
   static const Duration switchDuration = Duration(milliseconds: 180);
 
   @override
@@ -53,8 +51,7 @@ class NightReadout extends StatelessWidget {
   }
 }
 
-/// Where a body's text sits in the Figma frame: its centre and width, in
-/// design pixels.
+/// Where a body's text sits in the Figma frame (design pixels).
 class _Spot {
   final double centerX;
   final double centerY;
@@ -67,12 +64,11 @@ class _Spot {
 const _spots = {
   NightBody.vacation: _Spot(199.5, 679, 249, AppColors.vacationPink),
   NightBody.remote: _Spot(199.5, 673, 249, AppColors.remotePurple),
-  // Figma's text box is 222 wide for 24 px; at 32 px "2 hours 3 minutes" needs
-  // more, so the box is wider (same centre) and the figure stays on one line.
+  // Wider than Figma's box so "2 hours 3 minutes" stays on one line at this
+  // size.
   NightBody.bonus: _Spot(200, 668.5, 340, AppColors.bonusGreen),
 };
 
-/// One body's text, centred on its spot.
 class _StatBlock extends StatelessWidget {
   final SceneLayout layout;
   final NightBody body;
@@ -85,8 +81,6 @@ class _StatBlock extends StatelessWidget {
     required this.values,
   });
 
-  /// Room around the spot's centre; the text is centred inside it and may
-  /// need more height than Figma's own text box (the Bonus one is 53 px).
   static const double _room = 200;
 
   @override
@@ -96,8 +90,7 @@ class _StatBlock extends StatelessWidget {
     final s = layout.s;
 
     final title = AppTextStyles.statTitle.copyWith(fontSize: s(32));
-    // The figure is the same size as its title ("Bonus earned:" and "2 hours 3
-    // minutes" are both 32).
+    // The figure is the same size as its title.
     final value = title.copyWith(color: spot.color);
 
     return Stack(

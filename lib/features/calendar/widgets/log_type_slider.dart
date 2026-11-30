@@ -3,11 +3,8 @@ import '../../../core/constants/constants.dart';
 import '../../../core/utils/color_utils.dart';
 import '../../../domain/entities/log_entry.dart';
 
-/// Three-way selector (Normal / Remote / Vacation) with a gradient thumb.
-///
-/// The thumb only ever rests on one of the three keypoints. Tapping a
-/// segment slides it there; dragging across the track moves it to whichever
-/// segment the finger is over.
+/// The thumb only rests on the three keypoints: a tap slides it there, a drag
+/// moves it to the segment under the finger.
 class LogTypeSlider extends StatelessWidget {
   final LogType selected;
   final ValueChanged<LogType> onChanged;
@@ -21,7 +18,6 @@ class LogTypeSlider extends StatelessWidget {
   static const double width = 169;
   static const double height = 25;
 
-  /// Thumb width relative to the track's inner width (58 of 167 in Figma).
   static const double _thumbFraction = 58 / 167;
 
   static const Map<LogType, String> _labels = {
@@ -44,9 +40,8 @@ class LogTypeSlider extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     final palette = AppPalette.of(context);
-    // The chosen label sits on the accent thumb: on the white look it turns
-    // dark on a pale accent (the others sit on the pale track and use the
-    // normal text colour). The dark look keeps every label white, as it was.
+    // On the white look the chosen label turns dark on a pale accent thumb; the
+    // dark look keeps every label white.
     final onThumb = palette.isLight &&
             ThemeData.estimateBrightnessForColor(accent) != Brightness.light
         ? AppColors.textPrimary
@@ -64,8 +59,6 @@ class LogTypeSlider extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            // Thumb: alignment -1 / 0 / 1 puts it on the left, middle, right
-            // keypoint, evenly spaced across the track.
             AnimatedAlign(
               duration: _slide,
               curve: Curves.easeInOut,

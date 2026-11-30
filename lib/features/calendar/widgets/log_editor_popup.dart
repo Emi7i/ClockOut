@@ -9,17 +9,11 @@ import '../../settings/bloc/settings_bloc.dart';
 import '../bloc/calendar_bloc.dart';
 import 'log_type_slider.dart';
 
-/// The small window for adding a log and for editing one.
-///
-/// Normal and remote days pick a date (normal also picks enter/leave times).
-/// Vacation replaces everything below the type with a From/To date range, so
-/// several days can be labelled at once. When [editing] is set the window is
-/// prefilled, says "Save", and shows a trash can in the top right.
+/// Add and edit window. Vacation replaces everything below the type with a
+/// From/To range.
 class LogEditorPopup extends StatefulWidget {
-  /// The log being edited, or `null` when adding.
   final LogEntry? editing;
 
-  /// Called when the popup should go away (Cancel, Save/Add, Delete).
   final VoidCallback onClose;
 
   const LogEditorPopup({super.key, this.editing, required this.onClose});
@@ -39,7 +33,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
   TimeOfDay? _enter;
   TimeOfDay? _leave;
 
-  /// Vacation only: pay each day from the time bank.
   bool _useBank = false;
 
   bool get _isEditing => widget.editing != null;
@@ -84,9 +77,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     });
   }
 
-  // ── Days ──────────────────────────────────────────────────────
-
-  /// Every day the log(s) would cover.
   List<DateTime> get _days {
     if (!_isVacation) return [_day];
     return [
@@ -97,7 +87,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     ];
   }
 
-  /// Whether another log (not the one being edited) already sits on [day].
   bool _isTaken(DateTime day) {
     final occupant = context.read<CalendarBloc>().state.logOn(day);
     final editing = widget.editing;
@@ -111,9 +100,7 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
 
   int get _skippedDays => _days.length - _freeDays.length;
 
-  // ── Validation ────────────────────────────────────────────────
-
-  /// Why saving is blocked, shown under the fields; `null` when fine.
+  /// Why saving is blocked, shown under the fields; null when fine.
   String? get _problem {
     if (_freeDays.isEmpty) {
       return _isVacation
@@ -129,15 +116,12 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     return null;
   }
 
-  /// Non-blocking note (vacation ranges that overlap existing logs).
   String? get _note => _isVacation && _skippedDays > 0 && _problem == null
       ? '$_skippedDays already logged, skipped'
       : null;
 
   bool get _canSave =>
       _problem == null && (!_takesTimes || (_enter != null && _leave != null));
-
-  // ── Pickers ───────────────────────────────────────────────────
 
   Future<void> _pickDay() async {
     final picked = await showDatePicker(
@@ -177,8 +161,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     if (picked != null) setState(() => onPicked(picked));
   }
 
-  // ── Actions ───────────────────────────────────────────────────
-
   LogEntry _entryFor(DateTime day, {int? id}) => LogEntry.manual(
         id: id,
         type: _type,
@@ -216,15 +198,12 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     widget.onClose();
   }
 
-  // The colours of the look in effect (Light or Dark), and the popup's label.
   AppPalette get _p => AppPalette.of(context);
   TextStyle get _label => AppTextStyles.popupLabel.copyWith(color: _p.text);
 
   String _timeText(TimeOfDay? t) => t == null
       ? ''
       : DateFormatter.clockTime(_at(_day, t), is12Hour: _is12Hour);
-
-  // ── Build ─────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -268,13 +247,11 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
                   ),
                   const SizedBox(height: 12),
 
-                  // ── Type ──────────────────────────────────
                   Text('Type:', style: _label),
                   const SizedBox(height: 4),
                   LogTypeSlider(selected: _type, onChanged: _setType),
                   const SizedBox(height: 14),
 
-                  // ── Everything below the type ─────────────
                   SizedBox(
                     height: 78,
                     child: AnimatedSwitcher(
@@ -287,7 +264,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
                     ),
                   ),
 
-                  // ── Hint ──────────────────────────────────
                   SizedBox(
                     height: 16,
                     child: hint == null
@@ -307,7 +283,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
                   ),
                   const Spacer(),
 
-                  // ── Buttons ───────────────────────────────
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -344,7 +319,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
               ),
             ),
 
-            // ── Trash (editing only) ──────────────────────
             if (_isEditing)
               Positioned(
                 top: 8,
@@ -375,7 +349,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     );
   }
 
-  /// The date pill with its accent calendar button.
   Widget _dateRow(Color accent) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -409,7 +382,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     );
   }
 
-  /// Remote: just the date — no clock times, it counts as a full day.
   Widget _remoteFields(Color accent) {
     return Column(
       key: const ValueKey('remote'),
@@ -422,7 +394,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     );
   }
 
-  /// Normal: date row, then the enter/leave times.
   Widget _dayAndTimeFields(Color accent) {
     return Column(
       key: const ValueKey('day-and-times'),
@@ -449,7 +420,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
     );
   }
 
-  /// Vacation: a From / To date range in place of the date and times.
   Widget _rangeFields(Color accent) {
     return Column(
       key: const ValueKey('range'),
@@ -481,7 +451,6 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
   }
 }
 
-/// "Use time from bank" with a small switch.
 class _BankToggle extends StatelessWidget {
   final bool value;
   final Color accent;
@@ -532,7 +501,6 @@ class _BankToggle extends StatelessWidget {
   }
 }
 
-/// A small centered label above a tappable field.
 class _LabeledField extends StatelessWidget {
   final String label;
   final String text;
@@ -565,14 +533,12 @@ class _LabeledField extends StatelessWidget {
   }
 }
 
-/// A rounded, tappable rectangle; dimmed and inert when [enabled] is false.
 class _Field extends StatelessWidget {
   final double width;
   final double height;
   final Widget child;
   final VoidCallback onTap;
 
-  /// The fill; the look's field colour when not given.
   final Color? color;
   final bool enabled;
 

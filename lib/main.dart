@@ -26,39 +26,28 @@ import 'features/settings/bloc/settings_bloc.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/alarm_service.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  ENTRY POINT & DEPENDENCY INJECTION
-///  Real implementations (SQLite) are now wired up.
-///  All BLoCs are created once and provided to the whole tree.
-/// ─────────────────────────────────────────────────────────────
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // ── Setup Builders ────────────────────────────────────
   _setupBuilders();
 
-  // ── Alarm Service ──────────────────────────────────────
-  // Alerts (both sound and vibration-only) are scheduled as system alarms
-  // via the `alarm` package, giving exact timing, screen wake-up and DND
-  // override on both Android and iOS.
+  // Alerts are scheduled as system alarms via the `alarm` package: exact
+  // timing, screen wake-up and DND override on Android and iOS.
   final alarmService = AlarmServiceImpl();
   await alarmService.init();
 
   await _requestAlertPermissions();
 
-  // ── Notifications ──────────────────────────────────────
   final notificationService =
       NotificationServiceImpl(alarmService: alarmService);
   await notificationService.initialize();
 
-  // ── Repositories ────────────────────────────────────────
   final dbManager = DatabaseManager();
   final activeSessionRepo = ActiveSessionRepositoryImpl(dbManager);
   final logRepo = LogRepositoryImpl(dbManager);
   final bankRepo = BankRepositoryImpl(dbManager);
   final settingsRepo = UserSettingsRepositoryImpl(dbManager);
 
-  // ── Use cases ──────────────────────────────────────────
   final clockIn = ClockInUseCase(activeSessionRepo);
   final clockOut = ClockOutUseCase(activeSessionRepo);
   final getLogs = GetLogsUseCase(logRepo);
@@ -82,7 +71,6 @@ void main() async {
   );
 }
 
-/// Sets up the domain-layer builders with data-layer implementations.
 void _setupBuilders() {
   final dbManager = DatabaseManager();
 
@@ -91,8 +79,7 @@ void _setupBuilders() {
   UserSettingsRepository.build = () => UserSettingsRepositoryImpl(dbManager);
 }
 
-/// Requests the permissions alerts need to reliably fire: notifications
-/// (Android 13+) and exact alarm scheduling (Android 12+).
+/// Notifications (Android 13+) and exact alarms (Android 12+).
 Future<void> _requestAlertPermissions() async {
   await Permission.notification.request();
   if (Platform.isAndroid) {

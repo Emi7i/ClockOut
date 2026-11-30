@@ -11,8 +11,8 @@ class UserSettingsRepositoryImpl implements UserSettingsRepository {
   @override
   Future<UserSettings> getSettings() async {
     final dto = await _dbManager.getSettings();
+    // Seeding makes this unreachable; kept as a safe fallback.
     if (dto == null) {
-      // Should not happen due to seeding, but providing fallback
       return const UserSettings(
         accentColorHex: 0xFF4CAF50,
         is12HourFormat: false,

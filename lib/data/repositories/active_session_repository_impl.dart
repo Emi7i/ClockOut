@@ -61,7 +61,7 @@ class ActiveSessionRepositoryImpl implements ActiveSessionRepository {
           onlineWork: false,
         );
 
-        // One entry per day: the new session replaces whatever the day had.
+        // One log per day: the new session replaces whatever the day had.
         final rows = await txn.query(DatabaseHelper.tableLogs);
         for (final row in rows) {
           final existing = LogMapper.toEntity(LogDto.fromMap(row));

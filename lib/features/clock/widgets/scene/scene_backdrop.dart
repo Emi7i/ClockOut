@@ -7,18 +7,14 @@ import 'night_tracks.dart';
 import 'scene_layout.dart';
 import 'scene_timeline.dart';
 
-/// The sky, Earth, stars, nebula, orbit paths, comets and moon, all driven by
-/// ONE [progress] value (0 = Day, 1 = Night) through [SceneTimeline].
-///
-/// The UFO, beam, ring and Start Shift card are NOT here: they belong to the
-/// shift UI and are layered on top by the screens.
+/// Sky, Earth, stars, nebula, orbit paths, comets and moon, driven by ONE
+/// [progress] (0 = Day, 1 = Night). The UFO, beam, ring and Start Shift card
+/// are layered on top by the screens.
 class SceneBackdrop extends StatelessWidget {
   final Animation<double> progress;
 
-  /// The stats behind the Night bodies, which sit on their orbits accordingly.
   final NightTrackValues tracks;
 
-  /// Which Night body is selected, and what to do when one is tapped.
   final ValueListenable<NightBody> selected;
   final ValueChanged<NightBody> onSelect;
 
@@ -64,37 +60,30 @@ class SceneBackdrop extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.hardEdge,
       children: [
-        // Night reveal · nebula (top pink glow + bottom glow)
         l.place(0, 0, 388, 468,
             child:
                 _fade(SceneTimeline.nebulaOpacity(p), _img('nebula_top.png'))),
         l.place(0, 146, 361, 503,
             child: _fade(
                 SceneTimeline.nebulaOpacity(p), _img('nebula_bottom.png'))),
-        // Night reveal · horizon glow
         l.place(0, 503, 388, 261,
             bottomAnchored: true,
             child: _fade(SceneTimeline.horizonOpacity(p), _img('horizon.png'))),
-        // Day atmosphere
         l.place(0, 324, 388, 440,
             bottomAnchored: true,
             child: _fade(
                 SceneTimeline.atmosphereOpacity(p), _img('atmosphere.png'))),
-        // Star field: ONE image (exported at 3x: 1164 × 1725 px)
         l.place(0, 13.7, 388, 575,
             child: _fade(SceneTimeline.starsOpacity(p), _img('stars.png'))),
-        // Aurora appears with the night reveal
         l.place(0, 543, 388, 159,
             bottomAnchored: true,
             child: _fade(SceneTimeline.nebulaOpacity(p), _img('aurora.png'))),
-        // Earth: fixed globe (ellipse) + drifting surface texture
         l.place(-2, 593, 393, 352,
             bottomAnchored: true,
             child: _fade(
               SceneTimeline.earthOpacity(p),
               EarthGlobe(layout: l, driftY: SceneTimeline.earthDriftY(p)),
             )),
-        // Orbit paths, comets and moon, placed by the stats
         Positioned.fill(
           child: NightTracks(
             scene: progress,
@@ -108,13 +97,11 @@ class SceneBackdrop extends StatelessWidget {
   }
 }
 
-/// The fixed elliptical globe with the surface/clouds texture drifting
-/// vertically underneath it (Figma: "Earth · fixed globe" +
-/// "Surface and clouds · axial drift").
+/// The fixed globe with the surface texture drifting underneath (Figma "Earth
+/// · fixed globe").
 class EarthGlobe extends StatelessWidget {
   final SceneLayout layout;
 
-  /// Drift in design pixels (negative = texture moves up).
   final double driftY;
 
   const EarthGlobe({super.key, required this.layout, required this.driftY});
@@ -122,7 +109,6 @@ class EarthGlobe extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = layout;
-    // Texture box inside the globe frame, as laid out in Figma.
     const boxW = 489.0, boxH = 400.0;
     return ClipPath(
       clipper: const _EllipseClipper(),

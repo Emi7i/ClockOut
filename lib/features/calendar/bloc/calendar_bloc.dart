@@ -9,11 +9,6 @@ import '../cat_assets.dart';
 part 'calendar_event.dart';
 part 'calendar_state.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  CALENDAR BLOC
-///  Loads logs, indexes them by day, tracks the visible month and the
-///  selected day, and edits / deletes logs.
-/// ─────────────────────────────────────────────────────────────
 class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
   final GetLogsUseCase _getLogs;
   final GetStartingBalanceUseCase _getStartingBalance;
@@ -77,8 +72,8 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
     emit(state.copyWith(selectedDay: MonthGrid.dateOnly(added.first.date)));
   }
 
-  /// Stores each entry whose day has no log yet (one log per day) and
-  /// returns the ones that were stored.
+  /// Returns the entries that were stored; days that already have a log are
+  /// skipped.
   Future<List<LogEntry>> _addToFreeDays(List<LogEntry> entries) async {
     final added = <LogEntry>[];
     for (final entry in entries) {

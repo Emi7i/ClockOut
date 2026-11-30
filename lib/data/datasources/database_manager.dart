@@ -4,11 +4,6 @@ import '../dtos/log_dto.dart';
 import '../dtos/user_settings_dto.dart';
 import '../dtos/active_session_dto.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  DATABASE MANAGER
-///  High-level API for performing CRUD operations using DTOs.
-///  Connects to [DatabaseHelper] to access the SQLite instance.
-/// ─────────────────────────────────────────────────────────────
 class DatabaseManager {
   static final DatabaseManager _instance = DatabaseManager._internal();
   final DatabaseHelper _dbHelper = DatabaseHelper();
@@ -17,10 +12,7 @@ class DatabaseManager {
 
   DatabaseManager._internal();
 
-  /// Proxy to get the database from DatabaseHelper
   Future<Database> get database => _dbHelper.database;
-
-  // --- Logs Helper Methods ---
 
   Future<int> insertLog(LogDto log) async {
     final db = await database;
@@ -55,9 +47,6 @@ class DatabaseManager {
     );
   }
 
-  // --- Time Bank Helper Methods ---
-
-  /// The balance the bank started with, in minutes (0 when never changed).
   Future<int> getStartingBalanceMinutes() async {
     final db = await database;
     final rows = await db.query(DatabaseHelper.tableTimeBank, limit: 1);
@@ -77,8 +66,6 @@ class DatabaseManager {
     }
   }
 
-  // --- Settings Helper Methods ---
-
   Future<UserSettingsDto?> getSettings() async {
     final db = await database;
     final results = await db.query(DatabaseHelper.tableSettings, limit: 1);
@@ -95,9 +82,8 @@ class DatabaseManager {
     );
   }
 
-  /// Whether the alarm sound is on (false when never set). A column of its own
-  /// that [updateSettings] never writes, so saving any other setting cannot
-  /// switch it back.
+  /// A column of its own that updateSettings never writes, so saving another
+  /// setting cannot reset it.
   Future<bool> getAlarmSoundEnabled() async {
     final db = await database;
     final rows = await db.query(
@@ -111,14 +97,11 @@ class DatabaseManager {
 
   Future<void> setAlarmSoundEnabled(bool enabled) async {
     final db = await database;
-    // The settings table only ever has one row.
     await db.update(
       DatabaseHelper.tableSettings,
       {DatabaseHelper.colAlarmSoundEnabled: enabled ? 1 : 0},
     );
   }
-
-  // --- Active Session Helper Methods ---
 
   Future<ActiveSessionDto?> getActiveSession() async {
     final db = await database;
@@ -139,7 +122,6 @@ class DatabaseManager {
     await db.delete(DatabaseHelper.tableActiveSession);
   }
 
-  /// Closes the database via the helper.
   Future<void> close() async {
     await _dbHelper.close();
   }

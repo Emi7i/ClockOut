@@ -9,25 +9,18 @@ final class SettingsLoading extends SettingsState {
 }
 
 final class SettingsLoaded extends SettingsState {
-  /// Currently selected accent colour.
   final Color accentColor;
 
-  /// true = 12-hour clock, false = 24-hour clock.
   final bool is12HourFormat;
 
-  /// Alarm delay increment in minutes (e.g. 15).
   final int alarmDelayMinutes;
 
-  /// Last few distinct accent colours picked, most recent first.
   final List<Color> recentColors;
 
-  /// Vacation days a year.
   final int annualVacationDays;
 
-  /// Remote days a week.
   final int remoteDaysPerWeek;
 
-  /// The theme picked in Settings.
   final AppThemeMode themeMode;
 
   const SettingsLoaded({
