@@ -142,10 +142,6 @@ void main() {
     current = active(DateTime.now().subtract(const Duration(hours: 3)));
     await pumpHome(t);
     expect(startShift, findsNothing);
-    // No debug controls leak into release, but the speed toggle exists in
-    // tests (debug). The debug clock-out is gone: End shift is real now.
-    expect(find.text('×1'), findsOneWidget);
-    expect(find.text('Clock out (debug)'), findsNothing);
   });
 
   testWidgets('clock-out: the UFO laps out of sight, then the card returns',

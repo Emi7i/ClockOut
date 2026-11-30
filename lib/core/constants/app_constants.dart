@@ -34,9 +34,6 @@ class AppConstants {
   /// constant.
   static const Duration clockOutLoopDuration = Duration(milliseconds: 1300);
 
-  /// Debug builds only. 960 makes an 8h shift take 30 s.
-  static const double debugTimeScale = 960;
-
   static const double ringOpacity = 0.34;
 
   static const Duration captionDotsLoop = Duration(milliseconds: 1600);

@@ -24,7 +24,7 @@ Day/Night home scene.
 ## Where to tune
 
 - Timing and look: `AppConstants` (`sceneDuration`, `shiftIntroDuration`,
-  `ringTurnsPerSecond`, `ringOpacity`, `clockOutLoopDuration`, `debugTimeScale`,
+  `ringTurnsPerSecond`, `ringOpacity`, `clockOutLoopDuration`,
   `sceneSwipeMinDistance`).
 - Orbit shapes: `OrbitCurves`.
 - Scene frame and reference phone: `SceneLayout`.

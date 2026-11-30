@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -68,8 +67,6 @@ class _HomeScreenState extends State<HomeScreen>
   final ValueNotifier<NightBody> _selected =
       ValueNotifier<NightBody>(NightBody.bonus);
 
-  final ValueNotifier<bool> _fast = ValueNotifier<bool>(false);
-
   /// Calculated from the persisted clock-in time on every bloc tick: no timer,
   /// same after a restart.
   final ValueNotifier<String> _caption = ValueNotifier<String>('');
@@ -122,7 +119,6 @@ class _HomeScreenState extends State<HomeScreen>
     WidgetsBinding.instance.removeObserver(this);
     _progress.removeStatusListener(_onSceneStatus);
     _selected.dispose();
-    _fast.dispose();
     _caption.dispose();
     _ring.dispose();
     _loop.dispose();
@@ -134,12 +130,9 @@ class _HomeScreenState extends State<HomeScreen>
   double? _orbitFraction() {
     final state = context.read<ClockBloc>().state;
     if (state is! ClockActive) return null;
-    final fast = kDebugMode && _fast.value;
     return _lastOrbitFraction = shiftOrbitFraction(
       clockedInAt: state.clockedInAt,
       now: DateTime.now(),
-      timeScale: fast ? AppConstants.debugTimeScale : 1,
-      startOffset: fast ? AppConstants.shiftIntroDuration : Duration.zero,
     );
   }
 
@@ -396,42 +389,12 @@ class _HomeScreenState extends State<HomeScreen>
                       onCalendarTap: widget.onCalendarTap,
                     ),
                     const Spacer(),
-                    if (kDebugMode) _DebugControls(fast: _fast),
                   ],
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Debug builds only.
-class _DebugControls extends StatelessWidget {
-  final ValueNotifier<bool> fast;
-  const _DebugControls({required this.fast});
-
-  @override
-  Widget build(BuildContext context) {
-    if (context.watch<ClockBloc>().state is! ClockActive) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          ValueListenableBuilder<bool>(
-            valueListenable: fast,
-            builder: (_, on, __) => TextButton(
-              onPressed: () => fast.value = !on,
-              child:
-                  Text(on ? '×${AppConstants.debugTimeScale.round()}' : '×1'),
-            ),
-          ),
-        ],
       ),
     );
   }

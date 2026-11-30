@@ -153,7 +153,6 @@ Night, after every clock-out, when the app resumes (`WidgetsBindingObserver` in
 `HomeScreen`) and at the next midnight (a timer), so year and week roll over.
 `NightTrackValues.fromStats` turns its state into the bodies.
 
-## Debug (debug builds, shift active only)
+## Previewing the shift-over state
 
-A ×1/×`debugTimeScale` toggle for the UFO's orbit (timer and alarms keep real
-time). To preview the shift-over state use "Change start time" ≥ 8h ago.
+Use "Change start time" ≥ 8h ago.
