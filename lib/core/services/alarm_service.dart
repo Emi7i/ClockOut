@@ -62,11 +62,9 @@ class AlarmServiceImpl implements AlarmService {
               fadeDuration: const Duration(seconds: 5),
               volumeEnforced: true,
             )
-          : VolumeSettings.fixed(
-              volume: 0,
-              volumeEnforced: true,
-              showSystemUI: false,
-            ),
+          // Never lower the system alarm stream: if it isn't restored, the
+          // user's own alarm clock stays muted.
+          : const VolumeSettings.fixed(),
       notificationSettings: NotificationSettings(
         title: title,
         body: body,
