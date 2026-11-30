@@ -21,11 +21,15 @@ final class SettingsLoaded extends SettingsState {
   /// Last few distinct accent colours picked, most recent first.
   final List<Color> recentColors;
 
+  /// Vacation days a year.
+  final int annualVacationDays;
+
   const SettingsLoaded({
     required this.accentColor,
     required this.is12HourFormat,
     required this.alarmDelayMinutes,
     this.recentColors = const [],
+    this.annualVacationDays = AppConstants.annualVacationDays,
   });
 
   SettingsLoaded copyWith({
@@ -33,12 +37,14 @@ final class SettingsLoaded extends SettingsState {
     bool? is12HourFormat,
     int? alarmDelayMinutes,
     List<Color>? recentColors,
+    int? annualVacationDays,
   }) {
     return SettingsLoaded(
       accentColor: accentColor ?? this.accentColor,
       is12HourFormat: is12HourFormat ?? this.is12HourFormat,
       alarmDelayMinutes: alarmDelayMinutes ?? this.alarmDelayMinutes,
       recentColors: recentColors ?? this.recentColors,
+      annualVacationDays: annualVacationDays ?? this.annualVacationDays,
     );
   }
 }

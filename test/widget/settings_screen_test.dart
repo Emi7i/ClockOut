@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:clock_app/common_widgets/common_widgets.dart';
+import 'package:clock_app/core/constants/app_constants.dart';
 import 'package:clock_app/features/logs/bloc/logs_bloc.dart';
 import 'package:clock_app/features/settings/bloc/bank_balance_cubit.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
 import 'package:clock_app/features/settings/screens/settings_screen.dart';
+import 'package:clock_app/features/settings/widgets/day_count_editor.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(360, 740),
     bool is12Hour = true,
+    int vacationDays = 22,
     // The bonus balance; `null` = not read yet.
     Duration? bank = const Duration(hours: 2, minutes: 3),
   }) async {
@@ -70,6 +73,7 @@ void main() {
       accentColor: accent,
       is12HourFormat: is12Hour,
       alarmDelayMinutes: 15,
+      annualVacationDays: vacationDays,
     ));
     when(() => logsBloc.state).thenReturn(const LogsLoading());
     bankCubit = _MockBankCubit();
@@ -95,7 +99,7 @@ void main() {
   }
 
   group('SettingsScreen', () {
-    testWidgets('has the title, the five rows and the delete button',
+    testWidgets('has the title, its rows and the delete button',
         (tester) async {
       await pumpSettings(tester);
 
@@ -167,6 +171,97 @@ void main() {
         bank: const Duration(hours: -123, minutes: -45),
       );
       expect(find.text('−123h 45m'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('the vacation days per year dialog', () {
+    Future<void> openDialog(WidgetTester tester) async {
+      // On a small phone the row is below the fold.
+      final row = find.byIcon(Icons.beach_access_outlined);
+      await tester.ensureVisible(row);
+      await tester.pump();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+
+    Future<int> setAndRead(WidgetTester tester) async {
+      await tester.tap(find.text('Set'));
+      await tester.pumpAndSettle();
+      return verify(() => settingsBloc
+              .add(captureAny(that: isA<VacationDaysChanged>())))
+          .captured
+          .whereType<VacationDaysChanged>()
+          .single
+          .days;
+    }
+
+    testWidgets('+ and - change it one day at a time; Set sends the number',
+        (tester) async {
+      await pumpSettings(tester, vacationDays: 22);
+      await openDialog(tester);
+
+      await tester.tap(find.bySemanticsLabel('One day more'));
+      await tester.tap(find.bySemanticsLabel('One day more'));
+      await tester.tap(find.bySemanticsLabel('One day less'));
+      await tester.pump();
+
+      expect(await setAndRead(tester), 23);
+    });
+
+    testWidgets('the slider picks a number too', (tester) async {
+      await pumpSettings(tester, vacationDays: 22);
+      await openDialog(tester);
+
+      final box = tester.getRect(find.byType(Slider));
+      // Right end of the track = the most days.
+      await tester.tapAt(Offset(box.right - 1, box.center.dy));
+      await tester.pump();
+
+      expect(await setAndRead(tester), AppConstants.maxAnnualVacationDays);
+    });
+
+    testWidgets('Cancel sends nothing', (tester) async {
+      await pumpSettings(tester, vacationDays: 22);
+      await openDialog(tester);
+      await tester.tap(find.bySemanticsLabel('One day more'));
+      await tester.pump();
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      verifyNever(
+          () => settingsBloc.add(any(that: isA<VacationDaysChanged>())));
+    });
+
+    testWidgets('Set with nothing changed sends the number it opened on',
+        (tester) async {
+      await pumpSettings(tester, vacationDays: 25);
+      await openDialog(tester);
+      expect(await setAndRead(tester), 25);
+    });
+
+    testWidgets('the buttons stop at the lowest number', (tester) async {
+      await pumpSettings(
+          tester, vacationDays: AppConstants.minAnnualVacationDays);
+      await openDialog(tester);
+      await tester.tap(find.bySemanticsLabel('One day less'));
+      await tester.pump();
+      expect(await setAndRead(tester), AppConstants.minAnnualVacationDays);
+    });
+
+    testWidgets('the buttons stop at the highest number', (tester) async {
+      await pumpSettings(
+          tester, vacationDays: AppConstants.maxAnnualVacationDays);
+      await openDialog(tester);
+      await tester.tap(find.bySemanticsLabel('One day more'));
+      await tester.pump();
+      expect(await setAndRead(tester), AppConstants.maxAnnualVacationDays);
+    });
+
+    testWidgets('it fits a narrow phone', (tester) async {
+      await pumpSettings(tester, size: const Size(320, 480), vacationDays: 60);
+      await openDialog(tester);
+      expect(find.byType(VacationDaysEditor), findsOneWidget); // it opened
       expect(tester.takeException(), isNull);
     });
   });

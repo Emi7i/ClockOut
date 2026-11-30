@@ -101,14 +101,19 @@ to Figma: tune values in code, in the one place noted below.
   logs but keeps the starting balance. Schema **v4** only added the `TimeBank`
   table: older databases open with every row intact and a starting balance of
   0, so the bank total never moves (`onOpen` re-creates the table if a v4
-  database lacks it). Day rules live in `domain/logs/day_rules.dart`.
+  database lacks it). Schema **v5** added `UserSettings.annual_vacation_days`
+  (default 22; older databases get 22, every other setting untouched). Day rules
+  live in `domain/logs/day_rules.dart`.
 - **Counters are calculated, never stored** (`domain/stats/ledger_stats.dart`,
-  `now` always passed in): vacation = a fixed `annualVacationDays` (22) a
-  calendar year minus the vacation logs dated that year (a bank-paid vacation
-  is paid from the bank and does **not** use one of the 22); remote = one a
+  `now` always passed in): vacation = the yearly allowance (the **"Vacation
+  days per year"** setting, `UserSettings.annualVacationDays`, 22 until changed,
+  1–60; `AppConstants.annualVacationDays` is only the default) a calendar year
+  minus the vacation logs dated that year (a bank-paid vacation is paid from the
+  bank and does **not** use one of the days); a new allowance applies to the
+  current year at once (left = new − taken, never below 0); remote = one a
   week (Sunday–Saturday), used up by a remote log dated in the week. The year
   and the week are windows: January 1 gives 22 days again, Sunday gives the
-  remote day again, nothing carries over. `totalBonusEarned` (sum of the
+  remote day again, nothing carries over. (The 22 here and below is the default.) `totalBonusEarned` (sum of the
   positive bonuses) is for a future Progress tab.
 - Manual logs are made in the calendar's **add/edit popup** (`LogEditorPopup`)
   and built with `LogEntry.manual`. Normal entries need both times (leave after
@@ -296,7 +301,7 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
 - **Night:** three bodies on vector orbits (`orbit_paths.dart`): Vacation
   (comet), Remote (comet) and Bonus (moon). Solid line behind a body, dashed
   ahead. Tap a body (≥48 px target) to select it: selection ring and its text
-  (there is no Convert: vacation days are fixed). The text (`NightReadout`,
+  (there is no Convert: the yearly vacation days are a setting). The text (`NightReadout`,
   Figma "Home – Night") is plain Iceland 32, no card, one block per body at its
   own spot, cross-fading on selection, with the number in the cat colour:
   "Vacation days: 14/22" and "Remote: 1/1 left this week" (both left/total),
@@ -321,7 +326,7 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
 
 ### Settings (`features/settings/`)
 No Figma frame: it is dressed from the calendar and the add-log popup. Same
-layout as before (back + title, five rows, delete button at the bottom).
+layout as before (back + title, six rows, delete button at the bottom).
 - **No bottom nav bar.** `SettingsScreen(onBack:)` is all it takes. It is a flag
   in `AppShell`, not a route, so `AppShell` wraps it in a `PopScope`: the system
   back gesture closes Settings instead of leaving the app.
@@ -346,7 +351,17 @@ layout as before (back + title, five rows, delete button at the bottom).
   `AppShell` and cannot read it from its own context. The home scene reads the
   bank again every time it opens, so the Night moon is right when Settings
   closes.
-- **Dialogs** (accent colour, alarm delay, bonus balance, delete all logs) all use
+- **Vacation days per year** (row between "Adjust bonus balance" and "Fix
+  delayed alerts"; the right-hand side reads "22 days"): `VacationDaysEditor`
+  (`day_count_editor.dart`) is a − / + pair and a slider between
+  `AppConstants.minAnnualVacationDays` (1) and `maxAnnualVacationDays` (60).
+  Set sends `VacationDaysChanged` to `SettingsBloc`, which clamps and saves. The
+  bloc writes the WHOLE settings row through one `_save`, so a new setting must
+  be added there and to `SettingsLoaded`, or the next change of another setting
+  would reset it. `NightStatsCubit` reads the number
+  (`GetAnnualVacationDaysUseCase`) on every refresh, so the Night text is right
+  the next time the scene moves to Night.
+- **Dialogs** (accent colour, alarm delay, vacation days, bonus balance, delete all logs) all use
   `SettingsDialog`: the popup's card (`calendarBackground`, accent hairline,
   title with a short accent underline), a grey Cancel and a confirm button in the
   accent (`negative` for delete). Its label turns dark on a pale accent.
@@ -376,7 +391,8 @@ Alarm sound and notifications are decoupled:
 - `LogEntry`: date, bonus time, clock in/out, `userEdited`, `onlineWork`,
   `vacation`.
 - `ClockOutResult`: the ended session and whether it was `saved` (false inside the grace period).
-- `UserSettings`: accent color, clock format (12/24h), `alarmDelayMinutes`.
+- `UserSettings`: accent color, clock format (12/24h), `alarmDelayMinutes`,
+  `annualVacationDays`.
 
 ## TODO / known gaps
 - **Theming:** only the dark cat set is used. Light variants exist in

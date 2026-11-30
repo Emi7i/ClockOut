@@ -24,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/memory_bank_repository.dart';
+import '../helpers/memory_settings_repository.dart';
 
 class _MockClockBloc extends MockBloc<ClockEvent, ClockState>
     implements ClockBloc {}
@@ -302,6 +303,7 @@ void main() {
       stats = NightStatsCubit(
         getLogs: GetLogsUseCase(memory),
         getStartingBalance: zeroStartingBalance(),
+        getAnnualVacationDays: defaultAnnualVacationDays(),
         now: () => DateTime(2026, 11, 24, 9),
       );
 

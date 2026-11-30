@@ -20,16 +20,18 @@ Duration bankBalance(Iterable<LogEntry> logs,
 
 /// Vacation days taken in the calendar year of [now]: the vacation logs dated
 /// in that year, except the ones paid from the time bank (those cost bank
-/// hours instead of a day of the yearly allowance, [AppConstants.annualVacationDays]).
+/// hours instead of a day of the yearly allowance).
 int vacationDaysTaken(Iterable<LogEntry> logs, {required DateTime now}) => logs
     .where((l) => l.vacation && !l.usedBank && l.date.year == now.year)
     .length;
 
-/// The vacation track for the year of [now]: the fixed yearly allowance minus
-/// the days taken.
+/// The vacation track for the year of [now]: the yearly allowance
+/// ([annualDays], the user's setting) minus the days taken.
 VacationStatus vacationStatusOf(Iterable<LogEntry> logs,
-        {required DateTime now}) =>
-    vacationStatus(takenDays: vacationDaysTaken(logs, now: now));
+        {required DateTime now,
+        int annualDays = AppConstants.annualVacationDays}) =>
+    vacationStatus(
+        takenDays: vacationDaysTaken(logs, now: now), annualDays: annualDays);
 
 /// Remote days taken in the week (Sunday to Saturday) of [now].
 int remoteDaysTaken(Iterable<LogEntry> logs, {required DateTime now}) {

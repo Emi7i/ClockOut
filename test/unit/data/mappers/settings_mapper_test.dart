@@ -35,6 +35,24 @@ void main() {
       expect(dto.timeDelay, 30);
     });
 
+    test('the yearly vacation days round-trip, and default to 22', () {
+      const entity = UserSettings(
+        accentColorHex: 0xFFC8F000,
+        is12HourFormat: false,
+        alarmDelayMinutes: 30,
+        annualVacationDays: 27,
+      );
+      final dto = SettingsMapper.toDto(entity);
+      expect(dto.annualVacationDays, 27);
+      expect(dto.toMap()['annual_vacation_days'], 27);
+      expect(SettingsMapper.toEntity(dto).annualVacationDays, 27);
+
+      // A row without the value (it is read as the default).
+      final bare = UserSettingsDto.fromMap(
+          {'accent_color': '0xFFC8F000', 'time_delay': 30});
+      expect(SettingsMapper.toEntity(bare).annualVacationDays, 22);
+    });
+
     test('toEntity defaults recentAccentColors to empty when column is null', () {
       const dto = UserSettingsDto(accentColor: '0xFFC8F000', timeDelay: 30);
 

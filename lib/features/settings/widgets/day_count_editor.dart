@@ -95,7 +95,7 @@ class _VacationDaysEditorState extends State<VacationDaysEditor> {
         ),
         const SizedBox(height: AppDimensions.spaceXs),
         const Text(
-          'Counted from January 1 each year',
+          'Counted from January 1. each year',
           textAlign: TextAlign.center,
           style: AppTextStyles.agendaEventDetail,
         ),

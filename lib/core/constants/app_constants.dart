@@ -1,11 +1,9 @@
 class AppConstants {
   static const String dbName = 'clockout_database.db';
-  static const int dbVersion = 4;
+  static const int dbVersion = 5;
 
   /// Standard shift length. Single source of truth for both alarm
   /// scheduling (ClockBloc) and log bonus-time calculation.
-  // Debug
-  //static const Duration shiftDuration = Duration(seconds: 30);
   static const Duration shiftDuration = Duration(hours: 8);
 
   /// Grace period for a clock-out. A shift that ends sooner than this after
@@ -13,8 +11,14 @@ class AppConstants {
   /// mistaken Start Shift leaves no trace. A shift of exactly this long is kept.
   static const Duration clockOutGracePeriod = Duration(minutes: 10);
 
-  /// Vacation days a year. Fixed: the count starts again on January 1.
+  /// Vacation days a year until the user changes it in Settings (the setting
+  /// is `UserSettings.annualVacationDays`). The count starts again on
+  /// January 1.
   static const int annualVacationDays = 22;
+
+  /// The least and the most days a year the Settings dialog lets the user pick.
+  static const int minAnnualVacationDays = 1;
+  static const int maxAnnualVacationDays = 60;
 
   /// Bonus hours that pay for one vacation day taken from the bank: the length
   /// of one lap of the Night moon, and what "N days ready" counts in.

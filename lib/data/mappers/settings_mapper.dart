@@ -13,6 +13,7 @@ class SettingsMapper {
           .map((s) => int.tryParse(s))
           .whereType<int>()
           .toList(),
+      annualVacationDays: dto.annualVacationDays,
     );
   }
 
@@ -25,6 +26,7 @@ class SettingsMapper {
       recentColors: entity.recentAccentColors
           .map((hex) => '0x${hex.toRadixString(16).toUpperCase()}')
           .join(','),
+      annualVacationDays: entity.annualVacationDays,
     );
   }
 }

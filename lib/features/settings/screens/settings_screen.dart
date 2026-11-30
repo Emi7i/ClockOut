@@ -11,13 +11,14 @@ import '../../logs/bloc/logs_bloc.dart';
 import '../bloc/bank_balance_cubit.dart';
 import '../bloc/settings_bloc.dart';
 import '../widgets/bank_balance_editor.dart';
+import '../widgets/day_count_editor.dart';
 import '../widgets/settings_row.dart';
 import '../widgets/settings_dialog.dart';
 import '../widgets/delete_logs_button.dart';
 
 /// ─────────────────────────────────────────────────────────────
 ///  SETTINGS SCREEN
-///  Glass back button + title, five setting rows, delete button. Dressed like
+///  Glass back button + title, six setting rows, delete button. Dressed like
 ///  the calendar (near-black, accent title) and the home scene (the back
 ///  button is the same smoked glass as the top bar, in the gear's place).
 ///  There is no bottom nav bar: the back button, or the system back gesture
@@ -117,6 +118,24 @@ class SettingsScreen extends StatelessWidget {
                                         .copyWith(color: accentColor),
                                   ),
                           ),
+                        ),
+
+                        const SizedBox(height: AppDimensions.spaceSm),
+
+                        // ── Vacation days a year ───────────
+                        SettingsRow(
+                          icon: Icons.beach_access_outlined,
+                          label: 'Vacation days per year',
+                          accentColor: accentColor,
+                          onTap: () => _showVacationDaysPicker(context, state),
+                          trailing: state is SettingsLoaded
+                              ? Text(
+                                  VacationDaysEditor.label(
+                                      state.annualVacationDays),
+                                  style: AppTextStyles.settingValue
+                                      .copyWith(color: accentColor),
+                                )
+                              : null,
                         ),
 
                         const SizedBox(height: AppDimensions.spaceSm),
@@ -278,6 +297,28 @@ class SettingsScreen extends StatelessWidget {
         child: BankBalanceEditor(
           current: current,
           onChanged: (balance) => wanted = balance,
+        ),
+      ),
+    );
+  }
+
+  void _showVacationDaysPicker(BuildContext context, SettingsState state) {
+    if (state is! SettingsLoaded) return;
+
+    final settingsBloc = context.read<SettingsBloc>();
+    // Untouched, this is still the current allowance: setting it again writes
+    // the same number.
+    int days = state.annualVacationDays;
+
+    showDialog<void>(
+      context: context,
+      builder: (_) => SettingsDialog(
+        title: 'Vacation days per year',
+        confirmLabel: 'Set',
+        onConfirm: () => settingsBloc.add(VacationDaysChanged(days)),
+        child: VacationDaysEditor(
+          initial: days,
+          onChanged: (value) => days = value,
         ),
       ),
     );

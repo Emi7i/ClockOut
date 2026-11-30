@@ -3,8 +3,10 @@ import 'package:clock_app/data/datasources/local/database_helper.dart';
 import 'package:clock_app/data/repositories/active_session_repository_impl.dart';
 import 'package:clock_app/data/repositories/bank_repository_impl.dart';
 import 'package:clock_app/data/repositories/log_repository_impl.dart';
+import 'package:clock_app/data/repositories/user_settings_repository_impl.dart';
 import 'package:clock_app/domain/entities/log_entry.dart';
 import 'package:clock_app/domain/use_cases/adjust_bank_use_case.dart';
+import 'package:clock_app/domain/use_cases/get_annual_vacation_days_use_case.dart';
 import 'package:clock_app/domain/use_cases/get_logs_use_case.dart';
 import 'package:clock_app/domain/use_cases/get_starting_balance_use_case.dart';
 import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
@@ -34,6 +36,8 @@ void main() {
     stats = NightStatsCubit(
       getLogs: GetLogsUseCase(logs),
       getStartingBalance: GetStartingBalanceUseCase(bank),
+      getAnnualVacationDays:
+          GetAnnualVacationDaysUseCase(UserSettingsRepositoryImpl(dbManager)),
     );
   });
 

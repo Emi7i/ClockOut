@@ -1,4 +1,5 @@
 import 'package:clock_app/domain/entities/log_entry.dart';
+import 'package:clock_app/domain/use_cases/get_annual_vacation_days_use_case.dart';
 import 'package:clock_app/domain/use_cases/get_logs_use_case.dart';
 import 'package:clock_app/domain/use_cases/get_starting_balance_use_case.dart';
 import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
@@ -6,19 +7,25 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/memory_bank_repository.dart';
 import '../../../helpers/memory_log_repository.dart';
+import '../../../helpers/memory_settings_repository.dart';
 
 void main() {
   late MemoryLogRepository repo;
   var bank = MemoryBankRepository();
+  var settings = MemorySettingsRepository();
   late NightStatsCubit cubit;
 
   NightStatsCubit build(List<LogEntry> logs,
-      {Duration start = Duration.zero, DateTime Function()? now}) {
+      {Duration start = Duration.zero,
+      int annualDays = 22,
+      DateTime Function()? now}) {
     bank = MemoryBankRepository(start);
+    settings = MemorySettingsRepository(annualVacationDays: annualDays);
     repo = MemoryLogRepository(logs);
     return cubit = NightStatsCubit(
       getLogs: GetLogsUseCase(repo),
       getStartingBalance: GetStartingBalanceUseCase(bank),
+      getAnnualVacationDays: GetAnnualVacationDaysUseCase(settings),
       now: now,
     );
   }
@@ -57,6 +64,29 @@ void main() {
     expect(cubit.state.vacation.daysAvailable, 22);
     expect(cubit.state.vacation.daysLeft, 20);
     expect(cubit.state.remote.available, isFalse);
+  });
+
+  test('the yearly vacation allowance comes from the setting', () async {
+    build([
+      vacationOn(DateTime(2026, 3, 2)),
+      vacationOn(DateTime(2026, 3, 3)),
+    ], annualDays: 30, now: () => DateTime(2026, 11, 25, 9));
+    await cubit.refresh();
+
+    expect(cubit.state.vacation.daysAvailable, 30);
+    expect(cubit.state.vacation.daysLeft, 28);
+  });
+
+  test('a changed setting shows on the next refresh', () async {
+    build(const [], now: () => DateTime(2026, 11, 25, 9));
+    await cubit.refresh();
+    expect(cubit.state.vacation.daysAvailable, 22);
+
+    // (The settings repository is the one build() made for this cubit.)
+    settings.settings = settings.settings.copyWith(annualVacationDays: 25);
+    await cubit.refresh();
+    expect(cubit.state.vacation.daysAvailable, 25);
+    expect(cubit.state.vacation.daysLeft, 25);
   });
 
   test('the date is read from the clock given, not the real one', () async {

@@ -39,6 +39,7 @@ class DatabaseHelper {
   static const String colClockFormat = 'clock_format';
   static const String colTimeDelay = 'time_delay';
   static const String colRecentColors = 'recent_colors';
+  static const String colAnnualVacationDays = 'annual_vacation_days';
 
   // Column Names - ActiveSession
   static const String colSessionClockedInTime = 'clocked_in_time';
@@ -109,7 +110,8 @@ class DatabaseHelper {
         $colAccentColor TEXT,
         $colClockFormat TEXT,
         $colTimeDelay INTEGER DEFAULT (30) NOT NULL,
-        $colRecentColors TEXT
+        $colRecentColors TEXT,
+        $colAnnualVacationDays INTEGER DEFAULT (${AppConstants.annualVacationDays}) NOT NULL
       )
     ''');
 
@@ -149,6 +151,14 @@ class DatabaseHelper {
       // Every existing log stays exactly as it is; the bank starts at zero,
       // so its total is unchanged.
       await _ensureTimeBank(db);
+    }
+    if (oldVersion < 5) {
+      // The yearly vacation allowance became a setting. Existing rows get the
+      // old fixed value, so nothing the user sees changes.
+      await db.execute(
+        'ALTER TABLE $tableSettings ADD COLUMN $colAnnualVacationDays '
+        'INTEGER DEFAULT (${AppConstants.annualVacationDays}) NOT NULL',
+      );
     }
   }
 

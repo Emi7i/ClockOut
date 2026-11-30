@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../domain/stats/ledger_stats.dart';
 import '../../../domain/tracks/remote_track.dart';
 import '../../../domain/tracks/vacation_track.dart';
+import '../../../domain/use_cases/get_annual_vacation_days_use_case.dart';
 import '../../../domain/use_cases/get_logs_use_case.dart';
 import '../../../domain/use_cases/get_starting_balance_use_case.dart';
 
@@ -14,7 +15,8 @@ class NightStatsState {
   /// negative.
   final Duration bank;
 
-  /// Vacation days of the current year (fixed allowance minus days taken).
+  /// Vacation days of the current year (the yearly allowance from Settings
+  /// minus the days taken).
   final VacationStatus vacation;
 
   /// The remote day of the current week (Sunday to Saturday).
@@ -39,6 +41,7 @@ class NightStatsState {
 class NightStatsCubit extends Cubit<NightStatsState> {
   final GetLogsUseCase _getLogs;
   final GetStartingBalanceUseCase _getStartingBalance;
+  final GetAnnualVacationDaysUseCase _getAnnualVacationDays;
   final DateTime Function() _now;
   Timer? _dayChange;
 
@@ -46,20 +49,23 @@ class NightStatsCubit extends Cubit<NightStatsState> {
   NightStatsCubit({
     required GetLogsUseCase getLogs,
     required GetStartingBalanceUseCase getStartingBalance,
+    required GetAnnualVacationDaysUseCase getAnnualVacationDays,
     DateTime Function()? now,
   })  : _getLogs = getLogs,
         _getStartingBalance = getStartingBalance,
+        _getAnnualVacationDays = getAnnualVacationDays,
         _now = now ?? DateTime.now,
         super(NightStatsState());
 
   Future<void> refresh() async {
     final logs = await _getLogs();
     final start = await _getStartingBalance();
+    final annualDays = await _getAnnualVacationDays();
     if (isClosed) return;
     final now = _now();
     emit(NightStatsState(
       bank: bankBalance(logs, startingBalance: start),
-      vacation: vacationStatusOf(logs, now: now),
+      vacation: vacationStatusOf(logs, now: now, annualDays: annualDays),
       remote: remoteStatusOf(logs, now: now),
     ));
     _watchForNextDay(now);

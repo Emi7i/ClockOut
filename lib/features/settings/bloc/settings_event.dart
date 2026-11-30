@@ -25,3 +25,9 @@ final class TimeDelayChanged extends SettingsEvent {
   final int minutes;
   const TimeDelayChanged(this.minutes);
 }
+
+/// User changed how many vacation days a year they get.
+final class VacationDaysChanged extends SettingsEvent {
+  final int days;
+  const VacationDaysChanged(this.days);
+}

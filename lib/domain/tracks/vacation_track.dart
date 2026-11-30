@@ -20,7 +20,8 @@ class VacationStatus {
       : (1 - daysLeft / daysAvailable).clamp(0.0, 1.0);
 }
 
-/// Vacation: [annualDays] a year, fixed. [takenDays] are the days already
+/// Vacation: [annualDays] a year (the user's setting, 22 until they change
+/// it). [takenDays] are the days already
 /// taken this year. Progress = the share used = 1 - days left / days available.
 VacationStatus vacationStatus({
   required int takenDays,
