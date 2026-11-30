@@ -52,8 +52,8 @@ The app is being **redesigned from Figma** ("Orbit App – Earth Day Night",
 file `XPIeLgaUoCSYFzCVQ5coOY`). The calendar screen (node `55:4335`) is the
 first redesigned screen: Roboto, near-black surfaces, accent color taken from
 the user's setting where Figma uses blue. The Clock tab is the animated
-Day/Night **home scene** (below). Settings has been restyled to match (there
-is no Figma frame for it: it follows the calendar and the add-log popup). Logs
+Day/Night **home scene** (below). Settings follows its own Figma mock (node
+`118:646`, "Settings screen mock", below). Logs
 still uses the old layout until it is redone (it now shares the new fonts).
 
 Cats and icons are SVG (rendered with `flutter_svg`). The home scene's art is
@@ -334,21 +334,43 @@ Start Shift intro (once, `shiftIntroDuration`), clock-out lap
   `HomeScreen`; pump by duration instead.
 
 ### Settings (`features/settings/`)
-No Figma frame: it is dressed from the calendar and the add-log popup. Same
-layout as before (back + title, eight rows, delete button at the bottom).
+Figma "Settings screen mock" (node `118:646`, 369 × 755): a white back chevron and
+title, then four **sections**, each a heading and a list of cards. In the mock
+only the section names and the card styling are real; its card text and
+squiggle icon are placeholders, so each card keeps its own label and icon.
+Everything is laid out in the mock's design px (`AppDimensions.setting*`, frame
+`settingsDesignWidth`) and scaled by the screen's width (`s = width / 369`; the
+widgets take a `scale`).
+- **Sections** (`SettingsScreen._section`, heading `SettingsSectionHeader`:
+  "> name" in Iceland 24 `AppColors.settingSection`, with the fading line under
+  it: a 1 px gradient drawn in code, white (`AppColors.settingSectionLine`) to
+  fully clear, **not an image**. The name's text sits in an `OverflowBox`:
+  Iceland's line is taller than the 21 px band, and a `Text` in a box shorter
+  than its line clips itself):
+  `> ui` (accent colour, clock format), `> shift timer` (time delay, alarm
+  sound), `> work rules` (adjust bonus balance, vacation days, remote days) and
+  `> other` (fix delayed alerts, then the red **Delete all Logs** button, which
+  is a card-sized item of the list, not pinned any more). A new setting goes
+  under the section it belongs to; a new section is another `_section` call.
 - **No bottom nav bar.** `SettingsScreen(onBack:, alarmSoundEnabled:,
   onAlarmSoundChanged:)` is all it takes (the last two come from `AppShell`, see
   **Alarm sound** below). It is a flag in `AppShell`, not a route, so `AppShell` wraps it in a `PopScope`: the system
   back gesture closes Settings instead of leaving the app.
-- **Header:** the back button is a `GlassButton` (`GlassIcon.back`,
-  `assets/icons/glass_back.svg`) in the exact spot of the gear on the home
-  scene, scaled by the width like `GlassTopBar`; the title is Iceland in the
-  accent colour, like the calendar's month.
-- **Rows** (`SettingsRow`): black rounded rows with a hairline (`AppColors
-  .border`), the icon in a `popupField` square, values at the right in the
-  accent. Add a setting by adding a `SettingsRow`.
-- **Alarm sound** (row after "Pick time delay", a `Switch` on the right; tapping
-  anywhere on the row flips it): the **same setting as the home scene's Alarm
+- **Header** (`_SettingsHeader`): a plain white **"<" typed as text** (Iceland 40,
+  same style as the title; not an image and not the glass button, so
+  `GlassIcon.back` is unused for now), lifted `_arrowLift` (4.6 px) because
+  Iceland draws "<" low, so it reads as one line with the title; its tap area is
+  ≥ 48 dp. The title
+  "Settings" in **white** Iceland 40 (`AppTextStyles.settingsTitle`; it is not
+  in the accent colour). The first heading starts at y = 85.
+- **Cards** (`SettingsRow`): 300 × 64, `AppColors.settingCard` (#161616),
+  radius 10, no border; the icon in a 51 × 45 box (`calendarBackground`,
+  radius 10) in the accent colour; the name in Iceland 20 white (two lines at
+  most); values at the right in the accent (Iceland 20; not in the mock). 11
+  between cards, 18 between sections. The headings start at x = 16 (the mock's 25
+  / 18 / 16 / 16 was uneven) and share the cards' right edge. Add a setting by adding a `SettingsRow`.
+- **Alarm sound** (card after "Pick time delay", a `Switch` on the right; tapping
+  anywhere on the card flips it): the **same setting as the home scene's Alarm
   button**, remembered across restarts. It lives in its own column,
   `UserSettings.alarm_sound_enabled` (schema v5, default off), read and written
   with `UserSettingsRepository.getAlarmSoundEnabled` / `setAlarmSoundEnabled`
@@ -360,8 +382,8 @@ layout as before (back + title, eight rows, delete button at the bottom).
   the saved value (`ClockStarted` with no shift, `_savedAlarmSound`: unreadable
   = off). `AppShell` hands the switch its value (from `ClockBloc`) and its
   callback, because `features/settings` may not import the clock's bloc.
-- **Adjust bonus balance** (row between "Alarm sound" and "Vacation days per
-  year"): the row shows **no value** on the right. Tapping it first opens a
+- **Adjust bonus balance** (first card of `> work rules`, above "Vacation days
+  per year"): the card shows **no value** on the right. Tapping it first opens a
   warning dialog ("Changing this will change your current balance. Are you sure
   you want to continue?", Cancel / Continue); only Continue opens the dialog
   below (`SettingsScreen._adjustBonusBalance`, which opens the editor after the
@@ -380,8 +402,8 @@ layout as before (back + title, eight rows, delete button at the bottom).
   `AppShell` and cannot read it from its own context. The home scene reads the
   bank again every time it opens, so the Night moon is right when Settings
   closes.
-- **Vacation days per year** and **Remote days per week** (two rows between
-  "Adjust bonus balance" and "Fix delayed alerts"; the right-hand side reads
+- **Vacation days per year** and **Remote days per week** (the other two cards
+  of `> work rules`, after "Adjust bonus balance"; the right-hand side reads
   "22 days", "1 day"): both dialogs are one `DayCountEditor`
   (`day_count_editor.dart`: a − / + pair and a slider, an optional note line
   under it) with other limits: `AppConstants.minAnnualVacationDays` (1) to

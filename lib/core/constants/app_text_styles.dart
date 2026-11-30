@@ -265,20 +265,35 @@ abstract final class AppTextStyles {
     color: AppColors.negative,
   );
 
-  // ── Settings ───────────────────────────────────
-  /// A Settings row's name. Same size and colour as an agenda event title.
-  static const TextStyle settingLabel = TextStyle(
-    fontFamily: _font,
-    fontSize: 16,
+  // ── Settings (Figma "Settings screen mock") ────
+  // Design px at the mock's 369-wide frame; the screen scales them by its width.
+  /// "Settings" at the top of the screen. Figma: Iceland 40, white.
+  static const TextStyle settingsTitle = TextStyle(
+    fontFamily: _titleFont,
+    fontSize: 40,
     color: AppColors.textPrimary,
   );
 
-  /// The value at the right of a Settings row ("12h", "+ 15m"); its colour is
-  /// the user's accent, set where it is used.
+  /// A section heading ("> ui"). Figma: Iceland 24, #C2C2C2.
+  static const TextStyle settingsSection = TextStyle(
+    fontFamily: _titleFont,
+    fontSize: 24,
+    color: AppColors.settingSection,
+  );
+
+  /// A Settings card's name. Figma: Iceland 20, white.
+  static const TextStyle settingLabel = TextStyle(
+    fontFamily: _titleFont,
+    fontSize: 20,
+    color: AppColors.textPrimary,
+  );
+
+  /// The value at the right of a Settings card ("12h", "+ 15m"); its colour is
+  /// the user's accent, set where it is used. Not in the mock: Iceland like the
+  /// label beside it.
   static const TextStyle settingValue = TextStyle(
-    fontFamily: _font,
-    fontSize: 14,
-    fontWeight: FontWeight.w500,
+    fontFamily: _titleFont,
+    fontSize: 20,
     color: AppColors.textSecondary,
   );
 

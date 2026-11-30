@@ -8,7 +8,9 @@ import 'package:clock_app/features/settings/bloc/bank_balance_cubit.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
 import 'package:clock_app/features/settings/screens/settings_screen.dart';
 import 'package:clock_app/features/settings/widgets/day_count_editor.dart';
+import 'package:clock_app/features/settings/widgets/delete_logs_button.dart';
 import 'package:clock_app/features/settings/widgets/settings_dialog.dart';
+import 'package:clock_app/features/settings/widgets/settings_row.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,7 +133,7 @@ void main() {
       expect(find.byType(AppNavBar), findsNothing);
     });
 
-    testWidgets('the glass back button leaves Settings', (tester) async {
+    testWidgets('the back chevron leaves Settings', (tester) async {
       await pumpSettings(tester);
       expect(find.bySemanticsLabel('Back'), findsOneWidget);
 
@@ -158,6 +160,24 @@ void main() {
       await pumpSettings(tester, is12Hour: false);
       expect(find.text('24h'), findsOneWidget);
       expect(find.text('12h'), findsNothing);
+    });
+
+    testWidgets('lays the cards out as in the Figma mock', (tester) async {
+      // The mock's frame is 369 wide, where one design px is one dp.
+      await pumpSettings(tester, size: const Size(369, 755));
+
+      final cards = find.byType(SettingsRow);
+      final first = tester.getRect(cards.at(0));
+      final second = tester.getRect(cards.at(1));
+      expect(first.left, 35);
+      expect(first.top, 128);
+      expect(first.size, const Size(300, 64));
+      expect(second.top - first.bottom, 11);
+
+      // The delete button lines up with the cards.
+      final delete = tester.getRect(find.byType(DeleteLogsButton));
+      expect(delete.left, 35);
+      expect(delete.size, const Size(300, 64));
     });
 
     testWidgets('it does not overflow on a small phone', (tester) async {
@@ -642,9 +662,16 @@ void main() {
   });
 
   group('delete all logs', () {
+    // The button is the last item of the list, below the fold on most phones.
+    Future<void> tapDelete(WidgetTester tester) async {
+      await tester.ensureVisible(find.byType(DeleteLogsButton));
+      await tester.pump();
+      await tester.tap(find.byType(DeleteLogsButton));
+    }
+
     testWidgets('asks first, and Cancel deletes nothing', (tester) async {
       await pumpSettings(tester);
-      await tester.tap(find.text('Delete all Logs'));
+      await tapDelete(tester);
       await tester.pumpAndSettle();
 
       expect(find.text('Delete all logs?'), findsOneWidget);
@@ -658,7 +685,7 @@ void main() {
 
     testWidgets('confirming deletes every log', (tester) async {
       await pumpSettings(tester);
-      await tester.tap(find.text('Delete all Logs'));
+      await tapDelete(tester);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Delete'));
