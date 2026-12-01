@@ -1,13 +1,20 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../common_widgets/common_widgets.dart';
 import '../../../core/constants/constants.dart';
 import '../../../core/utils/date_formatter.dart';
 
 class CalendarHeader extends StatelessWidget {
   final DateTime month;
+  final VoidCallback onBack;
   final VoidCallback? onMoreTap;
 
-  const CalendarHeader({super.key, required this.month, this.onMoreTap});
+  const CalendarHeader({
+    super.key,
+    required this.month,
+    required this.onBack,
+    this.onMoreTap,
+  });
 
   static const double height = 56;
 
@@ -37,6 +44,10 @@ class CalendarHeader extends StatelessWidget {
                 colorFilter: ColorFilter.mode(accent, BlendMode.srcIn),
               ),
             ],
+          ),
+          Positioned(
+            left: 8,
+            child: BackChevron(onTap: onBack, fontSize: 28),
           ),
           Positioned(
             right: 3,

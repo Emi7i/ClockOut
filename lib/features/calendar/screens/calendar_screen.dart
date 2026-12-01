@@ -68,7 +68,10 @@ class _CalendarScreenState extends State<CalendarScreen>
               children: [
                 BlocSelector<CalendarBloc, CalendarState, DateTime>(
                   selector: (s) => s.visibleMonth,
-                  builder: (_, month) => CalendarHeader(month: month),
+                  builder: (_, month) => CalendarHeader(
+                    month: month,
+                    onBack: () => Navigator.of(context).maybePop(),
+                  ),
                 ),
                 BlocSelector<CalendarBloc, CalendarState, int>(
                   selector: (s) =>

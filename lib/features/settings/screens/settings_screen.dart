@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../../common_widgets/common_widgets.dart';
 import '../../../core/constants/constants.dart';
 import '../../../domain/entities/app_theme_mode.dart';
 import '../../logs/bloc/logs_bloc.dart';
@@ -503,8 +504,6 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// A white "<" typed as text, so it shares the title's font; tap area of at
-/// least 48 dp.
 class _SettingsHeader extends StatelessWidget {
   final VoidCallback onBack;
   final double scale;
@@ -513,9 +512,6 @@ class _SettingsHeader extends StatelessWidget {
 
   static const double _arrowCenterX = 42.6;
 
-  // Iceland draws its "<" low, so it is lifted to read as one line with the
-  // title.
-  static const double _arrowLift = 4.6;
   static const double _titleLeft = 91;
   static const double _titleCenterY = 38.5;
   static const double _height = 85;
@@ -535,26 +531,7 @@ class _SettingsHeader extends StatelessWidget {
             top: _titleCenterY * s - tap / 2,
             width: tap,
             height: tap,
-            child: Semantics(
-              label: 'Back',
-              button: true,
-              onTap: onBack,
-              excludeSemantics: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onBack,
-                child: Center(
-                  child: Transform.translate(
-                    offset: Offset(0, -_arrowLift * s),
-                    child: Text(
-                      '<',
-                      style: AppTextStyles.settingsTitle.copyWith(
-                          fontSize: 40 * s, color: AppPalette.of(context).text),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            child: BackChevron(onTap: onBack, fontSize: 40 * s),
           ),
 
           Positioned(

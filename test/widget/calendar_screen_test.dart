@@ -78,7 +78,8 @@ void main() {
     await iceland.load();
   }
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(WidgetTester tester,
+      {Widget home = const CalendarScreen()}) async {
     await tester.runAsync(loadRoboto);
     tester.view.physicalSize = const Size(369 * 3, 755 * 3);
     tester.view.devicePixelRatio = 3;
@@ -99,12 +100,37 @@ void main() {
               ..add(const CalendarStarted()),
           ),
         ],
-        child: const MaterialApp(home: CalendarScreen()),
+        child: MaterialApp(home: home),
       ),
     );
     await tester.pump();
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the back arrow returns to the screen that opened the calendar',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CalendarScreen()),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(CalendarScreen), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CalendarScreen), findsNothing);
+  });
 
   double pagerHeight(WidgetTester tester) =>
       tester.getSize(find.byType(MonthPager)).height;
