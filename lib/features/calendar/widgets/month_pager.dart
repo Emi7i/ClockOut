@@ -48,23 +48,43 @@ class _MonthPagerState extends State<MonthPager> {
   DateTime _monthForPage(int page) =>
       MonthGrid.shiftMonth(_baseMonth, page - _initialPage);
 
+  int _pageFor(DateTime month) =>
+      _initialPage +
+      (month.year - _baseMonth.year) * 12 +
+      (month.month - _baseMonth.month);
+
+  /// Brings the pager to a month chosen elsewhere (e.g. the header picker).
+  void _followMonth(DateTime month) {
+    final page = _pageFor(month);
+    if (_controller.page?.round() == page) return;
+    // jumpTo ends with a ballistic step that reads this; stale, it springs back.
+    _dragStartPage = page;
+    _controller.jumpToPage(page);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return NotificationListener<ScrollStartNotification>(
-      onNotification: (n) {
-        if (n.dragDetails != null) _dragStartPage = _controller.page!.round();
-        return false;
-      },
-      child: PageView.builder(
-        controller: _controller,
-        pageSnapping: false, // snapping handled by SensitivePagePhysics
-        physics: SensitivePagePhysics(startPage: () => _dragStartPage),
-        onPageChanged: (page) => context
-            .read<CalendarBloc>()
-            .add(CalendarMonthChanged(_monthForPage(page))),
-        itemBuilder: (_, page) => _MonthPage(
-          month: _monthForPage(page),
-          expansion: widget.expansion,
+    return BlocListener<CalendarBloc, CalendarState>(
+      listenWhen: (prev, curr) => prev.visibleMonth != curr.visibleMonth,
+      listener: (_, state) => _followMonth(state.visibleMonth),
+      child: NotificationListener<ScrollStartNotification>(
+        onNotification: (n) {
+          if (n.dragDetails != null) {
+            _dragStartPage = _controller.page!.round();
+          }
+          return false;
+        },
+        child: PageView.builder(
+          controller: _controller,
+          pageSnapping: false, // snapping handled by SensitivePagePhysics
+          physics: SensitivePagePhysics(startPage: () => _dragStartPage),
+          onPageChanged: (page) => context
+              .read<CalendarBloc>()
+              .add(CalendarMonthChanged(_monthForPage(page))),
+          itemBuilder: (_, page) => _MonthPage(
+            month: _monthForPage(page),
+            expansion: widget.expansion,
+          ),
         ),
       ),
     );

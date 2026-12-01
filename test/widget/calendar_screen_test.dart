@@ -7,7 +7,11 @@ import 'package:clock_app/features/calendar/bloc/calendar_bloc.dart';
 import 'package:clock_app/features/calendar/screens/calendar_screen.dart';
 import 'package:clock_app/features/calendar/widgets/add_log_button.dart';
 import 'package:clock_app/features/calendar/widgets/bank_ring.dart';
+import 'package:clock_app/core/utils/month_grid.dart';
 import 'package:clock_app/features/calendar/widgets/calendar_handle.dart';
+import 'package:clock_app/features/calendar/widgets/calendar_header.dart';
+import 'package:clock_app/features/calendar/widgets/day_cell.dart';
+import 'package:clock_app/features/calendar/widgets/month_year_picker_dialog.dart';
 import 'package:clock_app/features/calendar/widgets/log_editor_popup.dart';
 import 'package:clock_app/features/calendar/widgets/log_type_slider.dart';
 import 'package:clock_app/features/calendar/widgets/month_pager.dart';
@@ -592,5 +596,95 @@ void main() {
     expect(offset(), lessThan(before));
     // The Nov 3 header is now visible in the agenda.
     expect(find.text('Tuesday, Nov 3'), findsOneWidget);
+  });
+
+  group('month and year picker', () {
+    CalendarBloc bloc(WidgetTester tester) =>
+        tester.element(find.byType(CalendarScreen)).read<CalendarBloc>();
+
+    Finder dayCell(DateTime day) => find.byWidgetPredicate(
+          (w) => w is DayCell && MonthGrid.isSameDay(w.day, day),
+        );
+
+    Future<void> openPicker(WidgetTester tester) async {
+      await tester.tap(find.byKey(CalendarHeader.titleKey));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pickMonth(WidgetTester tester, int month) async {
+      await tester.tap(find.byKey(MonthYearPickerDialog.monthKey(month)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the grid follows the bloc when the month changes elsewhere',
+        (tester) async {
+      await pumpScreen(tester);
+
+      bloc(tester).add(CalendarMonthChanged(DateTime(2027, 3)));
+      await tester.pumpAndSettle();
+
+      expect(bloc(tester).state.visibleMonth, DateTime(2027, 3));
+      expect(dayCell(DateTime(2027, 3, 15)), findsOneWidget);
+    });
+
+    testWidgets('picking a month jumps the calendar there', (tester) async {
+      await pumpScreen(tester);
+      await openPicker(tester);
+
+      await pickMonth(tester, 3);
+
+      expect(find.byType(MonthYearPickerDialog), findsNothing);
+      expect(bloc(tester).state.visibleMonth, DateTime(2026, 3));
+      expect(dayCell(DateTime(2026, 3, 15)), findsOneWidget);
+    });
+
+    testWidgets('the year arrows change the year before picking',
+        (tester) async {
+      await pumpScreen(tester);
+      await openPicker(tester);
+
+      await tester.tap(find.byKey(MonthYearPickerDialog.nextYearKey));
+      await tester.pumpAndSettle();
+      await pickMonth(tester, 5);
+
+      expect(bloc(tester).state.visibleMonth, DateTime(2027, 5));
+      expect(dayCell(DateTime(2027, 5, 15)), findsOneWidget);
+    });
+
+    testWidgets('the year list picks a far-away year', (tester) async {
+      await pumpScreen(tester);
+      await openPicker(tester);
+
+      await tester.tap(find.byKey(MonthYearPickerDialog.yearKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2020'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(YearPicker), findsNothing);
+      await pickMonth(tester, 1);
+      expect(bloc(tester).state.visibleMonth, DateTime(2020, 1));
+    });
+
+    testWidgets('dismissing the picker leaves the month alone', (tester) async {
+      await pumpScreen(tester);
+      await openPicker(tester);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MonthYearPickerDialog), findsNothing);
+      expect(bloc(tester).state.visibleMonth, DateTime(2026, 11));
+    });
+
+    testWidgets('swiping still works after a jump', (tester) async {
+      await pumpScreen(tester);
+      await openPicker(tester);
+      await pickMonth(tester, 3);
+
+      await tester.drag(find.byType(MonthPager), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+
+      expect(bloc(tester).state.visibleMonth, DateTime(2026, 4));
+    });
   });
 }

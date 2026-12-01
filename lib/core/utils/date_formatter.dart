@@ -11,7 +11,7 @@ abstract final class DateFormatter {
     return '$hour:$minute $period';
   }
 
-  static const List<String> _monthsShort = [
+  static const List<String> monthsShort = [
     'Jan',
     'Feb',
     'Mar',
@@ -52,11 +52,11 @@ abstract final class DateFormatter {
 
   /// e.g. "Nov 2026"
   static String monthYear(DateTime dt) =>
-      '${_monthsShort[dt.month - 1]} ${dt.year}';
+      '${monthsShort[dt.month - 1]} ${dt.year}';
 
   /// e.g. "Monday, Nov 23"
   static String weekdayMonthDay(DateTime dt) =>
-      '${_weekdaysLong[dt.weekday - 1]}, ${_monthsShort[dt.month - 1]} ${dt.day}';
+      '${_weekdaysLong[dt.weekday - 1]}, ${monthsShort[dt.month - 1]} ${dt.day}';
 
   /// e.g. "24 / 05 / 2026" (day / month / year).
   static String slashDate(DateTime dt) {

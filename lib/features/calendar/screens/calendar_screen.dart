@@ -8,6 +8,7 @@ import '../widgets/calendar_handle.dart';
 import '../widgets/calendar_header.dart';
 import '../widgets/daily_agenda.dart';
 import '../widgets/month_pager.dart';
+import '../widgets/month_year_picker_dialog.dart';
 
 /// Expects a [CalendarBloc] above it in the tree.
 class CalendarScreen extends StatefulWidget {
@@ -54,6 +55,16 @@ class _CalendarScreenState extends State<CalendarScreen>
     _expansion.animateTo(expand ? 1 : 0, curve: Curves.easeOut);
   }
 
+  Future<void> _pickMonth() async {
+    final bloc = context.read<CalendarBloc>();
+    final picked = await showMonthYearPicker(
+      context,
+      initial: bloc.state.visibleMonth,
+      today: bloc.state.today,
+    );
+    if (picked != null) bloc.add(CalendarMonthChanged(picked));
+  }
+
   void _toggle() => _expansion.animateTo(_expansion.value > 0.5 ? 0 : 1);
 
   @override
@@ -71,6 +82,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                   builder: (_, month) => CalendarHeader(
                     month: month,
                     onBack: () => Navigator.of(context).maybePop(),
+                    onTitleTap: _pickMonth,
                   ),
                 ),
                 BlocSelector<CalendarBloc, CalendarState, int>(

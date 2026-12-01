@@ -7,16 +7,19 @@ import '../../../core/utils/date_formatter.dart';
 class CalendarHeader extends StatelessWidget {
   final DateTime month;
   final VoidCallback onBack;
+  final VoidCallback? onTitleTap;
   final VoidCallback? onMoreTap;
 
   const CalendarHeader({
     super.key,
     required this.month,
     required this.onBack,
+    this.onTitleTap,
     this.onMoreTap,
   });
 
   static const double height = 56;
+  static const titleKey = ValueKey('calendar-title');
 
   @override
   Widget build(BuildContext context) {
@@ -28,22 +31,32 @@ class CalendarHeader extends StatelessWidget {
         alignment: Alignment.center,
         fit: StackFit.expand,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                DateFormatter.monthYear(month),
-                style: AppTextStyles.calendarTitle.copyWith(color: accent),
+          Center(
+            child: InkWell(
+              key: titleKey,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+              onTap: onTitleTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      DateFormatter.monthYear(month),
+                      style:
+                          AppTextStyles.calendarTitle.copyWith(color: accent),
+                    ),
+                    const SizedBox(width: 4),
+                    SvgPicture.asset(
+                      'assets/icons/collapse_month.svg',
+                      width: 12,
+                      height: 12,
+                      colorFilter: ColorFilter.mode(accent, BlendMode.srcIn),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(width: 4),
-              SvgPicture.asset(
-                'assets/icons/collapse_month.svg',
-                width: 12,
-                height: 12,
-                colorFilter: ColorFilter.mode(accent, BlendMode.srcIn),
-              ),
-            ],
+            ),
           ),
           Positioned(
             left: 8,

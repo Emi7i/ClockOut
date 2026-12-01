@@ -3,6 +3,13 @@
 - Sunday–Saturday month grid; swipe to change month (`SensitivePagePhysics`
   turns the page after ~15% of a drag). Drag the handle below the grid to
   condense to one week (tap toggles).
+- **Month/year picker:** tapping the header title ("Nov 2026 ⌄") opens a small
+  dialog (`showMonthYearPicker`): year arrows plus a 3×4 month grid, styled like
+  the day cells (selected = accent pill, this month = accent outline). Tapping
+  the year opens the built-in `YearPicker` list. Picking a month dispatches
+  `CalendarMonthChanged`; `MonthPager` follows the bloc's `visibleMonth` and
+  jumps there, and the agenda restarts at today or the 1st like a swipe. The
+  selected day is unchanged. Range 2000–2100.
 - Each day cell always reserves room for a cat above the number.
 - The agenda below the grid lists **every day of the visible month**, with
   "No event" on empty days. Tapping a date scrolls to it; swiping months
@@ -29,6 +36,6 @@
 
 ## Gaps
 
-- The header's collapse chevron and "more options" button do nothing yet.
+- The header's "more options" button does nothing yet.
 - Tapping a grayed-out day from an adjacent month selects it but can't scroll
   the agenda to it (it isn't in the shown month).
