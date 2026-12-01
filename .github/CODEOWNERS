@@ -1,0 +1,6 @@
+# Default owner for everything in the repo
+*  @Emi7i
+
+# Workflows and signing setup
+/.github/workflows/  @Emi7i
+/android/            @Emi7i
