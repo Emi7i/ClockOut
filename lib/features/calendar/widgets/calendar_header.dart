@@ -8,18 +8,20 @@ class CalendarHeader extends StatelessWidget {
   final DateTime month;
   final VoidCallback onBack;
   final VoidCallback? onTitleTap;
-  final VoidCallback? onMoreTap;
+  final VoidCallback? onDeleteLogs;
 
   const CalendarHeader({
     super.key,
     required this.month,
     required this.onBack,
     this.onTitleTap,
-    this.onMoreTap,
+    this.onDeleteLogs,
   });
 
   static const double height = 56;
   static const titleKey = ValueKey('calendar-title');
+  static const moreKey = ValueKey('calendar-more');
+  static const deleteLogsKey = ValueKey('calendar-delete-logs');
 
   @override
   Widget build(BuildContext context) {
@@ -64,8 +66,22 @@ class CalendarHeader extends StatelessWidget {
           ),
           Positioned(
             right: 3,
-            child: IconButton(
-              onPressed: onMoreTap,
+            child: PopupMenuButton<VoidCallback>(
+              key: moreKey,
+              enabled: onDeleteLogs != null,
+              color: AppPalette.of(context).card,
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  key: deleteLogsKey,
+                  value: onDeleteLogs,
+                  child: Text(
+                    'Delete logs…',
+                    style: AppTextStyles.popupButton
+                        .copyWith(color: AppPalette.of(context).text),
+                  ),
+                ),
+              ],
               icon: SvgPicture.asset(
                 'assets/icons/more_options.svg',
                 width: 24,

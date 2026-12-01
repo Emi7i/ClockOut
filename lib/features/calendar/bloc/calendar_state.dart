@@ -25,6 +25,18 @@ final class CalendarState {
 
   LogEntry? logOn(DateTime day) => logByDay[MonthGrid.dateOnly(day)];
 
+  /// Logs on the days from [from] to [to], both included, oldest first. Days
+  /// without a log are simply absent.
+  List<LogEntry> logsBetween(DateTime from, DateTime to) {
+    final start = MonthGrid.dateOnly(from);
+    final end = MonthGrid.dateOnly(to);
+    final days = logByDay.keys
+        .where((d) => !d.isBefore(start) && !d.isAfter(end))
+        .toList()
+      ..sort();
+    return [for (final day in days) logByDay[day]!];
+  }
+
   Duration get bankBalance =>
       startingBalance + LogEntry.bankBalance(logByDay.values);
 

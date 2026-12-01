@@ -6,6 +6,7 @@ import '../bloc/calendar_bloc.dart';
 import '../widgets/add_log_launcher.dart';
 import '../widgets/calendar_handle.dart';
 import '../widgets/calendar_header.dart';
+import '../widgets/confirm_delete_logs_dialog.dart';
 import '../widgets/daily_agenda.dart';
 import '../widgets/month_pager.dart';
 import '../widgets/month_year_picker_dialog.dart';
@@ -65,6 +66,33 @@ class _CalendarScreenState extends State<CalendarScreen>
     if (picked != null) bloc.add(CalendarMonthChanged(picked));
   }
 
+  Future<void> _deleteLogsInRange() async {
+    final bloc = context.read<CalendarBloc>();
+    final day = bloc.state.selectedDay;
+    final range = await showDateRangePicker(
+      context: context,
+      initialDateRange: DateTimeRange(start: day, end: day),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (range == null || !mounted) return;
+
+    final logs = bloc.state.logsBetween(range.start, range.end);
+    if (logs.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('No logs in that range')));
+      return;
+    }
+
+    final confirmed = await confirmDeleteLogs(
+      context,
+      count: logs.length,
+      from: range.start,
+      to: range.end,
+    );
+    if (confirmed) bloc.add(CalendarLogsDeleted(logs));
+  }
+
   void _toggle() => _expansion.animateTo(_expansion.value > 0.5 ? 0 : 1);
 
   @override
@@ -83,6 +111,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                     month: month,
                     onBack: () => Navigator.of(context).maybePop(),
                     onTitleTap: _pickMonth,
+                    onDeleteLogs: _deleteLogsInRange,
                   ),
                 ),
                 BlocSelector<CalendarBloc, CalendarState, int>(

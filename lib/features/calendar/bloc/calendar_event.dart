@@ -36,3 +36,8 @@ final class CalendarLogDeleted extends CalendarEvent {
   final LogEntry entry;
   const CalendarLogDeleted(this.entry);
 }
+
+final class CalendarLogsDeleted extends CalendarEvent {
+  final List<LogEntry> entries;
+  const CalendarLogsDeleted(this.entries);
+}

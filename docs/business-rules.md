@@ -30,6 +30,10 @@ point here for the *why*. Symbols named below are where the rule is implemented.
   enter) and get a computed bonus. A day that already has a log can't get
   another.
 - Adding, editing and deleting single logs happens **only** in that popup.
+  Deleting many at once is the calendar menu's **Delete logs…** (a date range;
+  see `docs/calendar.md`). Deleting a log gives its bonus time (or a bank-paid
+  vacation's −8h) back to the bank automatically, since the balance is summed
+  from the logs.
 - Day rules live in `domain/logs/day_rules.dart`.
 
 ## Time bank

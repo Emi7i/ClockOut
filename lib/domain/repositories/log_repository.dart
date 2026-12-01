@@ -11,5 +11,8 @@ abstract interface class LogRepository {
 
   Future<void> deleteLog(int id);
 
+  /// All or nothing: either every id is removed or none is.
+  Future<void> deleteLogs(List<int> ids);
+
   Future<void> updateLog(LogEntry entry);
 }

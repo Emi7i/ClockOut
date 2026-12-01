@@ -47,6 +47,20 @@ class DatabaseManager {
     );
   }
 
+  Future<void> deleteLogs(List<int> ids) async {
+    if (ids.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final id in ids) {
+        await txn.delete(
+          DatabaseHelper.tableLogs,
+          where: '${DatabaseHelper.colLogId} = ?',
+          whereArgs: [id],
+        );
+      }
+    });
+  }
+
   Future<int> getStartingBalanceMinutes() async {
     final db = await database;
     final rows = await db.query(DatabaseHelper.tableTimeBank, limit: 1);

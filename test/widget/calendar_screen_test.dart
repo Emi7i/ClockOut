@@ -10,6 +10,7 @@ import 'package:clock_app/features/calendar/widgets/bank_ring.dart';
 import 'package:clock_app/core/utils/month_grid.dart';
 import 'package:clock_app/features/calendar/widgets/calendar_handle.dart';
 import 'package:clock_app/features/calendar/widgets/calendar_header.dart';
+import 'package:clock_app/features/calendar/widgets/confirm_delete_logs_dialog.dart';
 import 'package:clock_app/features/calendar/widgets/day_cell.dart';
 import 'package:clock_app/features/calendar/widgets/month_year_picker_dialog.dart';
 import 'package:clock_app/features/calendar/widgets/log_editor_popup.dart';
@@ -596,6 +597,109 @@ void main() {
     expect(offset(), lessThan(before));
     // The Nov 3 header is now visible in the agenda.
     expect(find.text('Tuesday, Nov 3'), findsOneWidget);
+  });
+
+  group('delete logs in a range', () {
+    LogEntry logOn(int day, int id) => LogEntry(
+          id: id,
+          date: DateTime(2026, 11, day, 7),
+          bonusTime: Duration.zero,
+          userEdited: false,
+          clockedInTime: DateTime(2026, 11, day, 7),
+          clockedOutTime: DateTime(2026, 11, day, 15),
+          onlineWork: false,
+        );
+
+    // Logs on the 3rd and 5th only: the 4th is a day without a log.
+    setUp(() {
+      when(() => getLogs())
+          .thenAnswer((_) async => [logOn(3, 31), logOn(5, 35), logOn(20, 40)]);
+      when(() => repository.deleteLogs(any())).thenAnswer((_) async {});
+    });
+
+    Future<void> openRangePicker(WidgetTester tester) async {
+      await tester.tap(find.byKey(CalendarHeader.moreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(CalendarHeader.deleteLogsKey));
+      await tester.pumpAndSettle();
+    }
+
+    // The range picker lists several months, so a day is found by its full
+    // date, not by its number.
+    Future<void> pickRange(WidgetTester tester, int from, int to) async {
+      final dialog = find.byType(DateRangePickerDialog);
+      for (final day in [from, to]) {
+        await tester.tap(find.descendant(
+          of: dialog,
+          matching: find.bySemanticsLabel(RegExp('November $day, 2026')),
+        ));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.descendant(of: dialog, matching: find.text('Save')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('confirming deletes the logs in the range and skips empty days',
+        (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+
+      expect(find.byType(ConfirmDeleteLogsDialog), findsOneWidget);
+      await tester.tap(find.byKey(ConfirmDeleteLogsDialog.confirmKey));
+      await tester.pumpAndSettle();
+
+      verify(() => repository.deleteLogs([31, 35])).called(1);
+      expect(find.byType(ConfirmDeleteLogsDialog), findsNothing);
+    });
+
+    testWidgets('the confirmation counts only days that have a log',
+        (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+
+      final dialog = tester.widget<ConfirmDeleteLogsDialog>(
+          find.byType(ConfirmDeleteLogsDialog));
+      expect(dialog.count, 2);
+    });
+
+    testWidgets('cancelling deletes nothing', (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+
+      await tester.tap(find.byKey(ConfirmDeleteLogsDialog.cancelKey));
+      await tester.pumpAndSettle();
+
+      verifyNever(() => repository.deleteLogs(any()));
+      expect(find.byType(ConfirmDeleteLogsDialog), findsNothing);
+    });
+
+    testWidgets('a range with no logs does not ask to confirm',
+        (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 7, 9);
+
+      expect(find.byType(ConfirmDeleteLogsDialog), findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
+      verifyNever(() => repository.deleteLogs(any()));
+    });
+
+    testWidgets('closing the range picker does nothing', (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+
+      await tester.tap(find.descendant(
+        of: find.byType(DateRangePickerDialog),
+        matching: find.byType(CloseButton),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ConfirmDeleteLogsDialog), findsNothing);
+      verifyNever(() => repository.deleteLogs(any()));
+    });
   });
 
   group('month and year picker', () {

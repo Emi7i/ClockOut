@@ -32,6 +32,9 @@ class LogRepositoryImpl implements LogRepository {
   }
 
   @override
+  Future<void> deleteLogs(List<int> ids) => _dbManager.deleteLogs(ids);
+
+  @override
   Future<void> updateLog(LogEntry entry) async {
     await _dbManager.updateLog(LogMapper.toDto(entry));
   }

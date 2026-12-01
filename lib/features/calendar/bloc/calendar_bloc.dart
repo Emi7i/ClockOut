@@ -29,6 +29,7 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
     on<CalendarLogsAdded>(_onLogsAdded);
     on<CalendarLogUpdated>(_onLogUpdated);
     on<CalendarLogDeleted>(_onLogDeleted);
+    on<CalendarLogsDeleted>(_onLogsDeleted);
   }
 
   static CalendarState _initialState(DateTime now) => CalendarState(
@@ -110,6 +111,19 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
     final id = event.entry.id;
     if (id == null) return;
     await _repository.deleteLog(id);
+    await _reload(emit);
+  }
+
+  Future<void> _onLogsDeleted(
+    CalendarLogsDeleted event,
+    Emitter<CalendarState> emit,
+  ) async {
+    final ids = [
+      for (final entry in event.entries)
+        if (entry.id != null) entry.id!,
+    ];
+    if (ids.isEmpty) return;
+    await _repository.deleteLogs(ids);
     await _reload(emit);
   }
 
