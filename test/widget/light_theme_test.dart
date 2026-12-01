@@ -40,11 +40,12 @@ void main() {
       expect(p.detail, AppColors.calendarTextSecondary);
     });
 
-    test('light is a white screen with black text', () {
+    test('light is a soft off-white screen with near-black text', () {
       const p = AppPalette.light;
       expect(p.isLight, isTrue);
-      expect(p.screen, const Color(0xFFFFFFFF));
-      expect(p.text, const Color(0xFF000000));
+      expect(p.screen, isNot(const Color(0xFFFFFFFF)));
+      expect(p.screen.computeLuminance(), greaterThan(0.9));
+      expect(p.text.computeLuminance(), lessThan(0.05));
     });
 
     testWidgets('a screen with no theme of its own is dark', (tester) async {
