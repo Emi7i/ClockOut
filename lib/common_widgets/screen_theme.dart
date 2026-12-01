@@ -20,6 +20,12 @@ class ScreenTheme extends StatelessWidget {
       data: base.copyWith(
         brightness: Brightness.light,
         scaffoldBackgroundColor: palette.screen,
+        // The base theme's text is white, so stock widgets (the date pickers)
+        // would show white on white.
+        textTheme: base.textTheme
+            .apply(bodyColor: palette.text, displayColor: palette.text),
+        primaryTextTheme: base.primaryTextTheme
+            .apply(bodyColor: palette.text, displayColor: palette.text),
         colorScheme: ColorScheme.light(
           primary: accent,
           secondary: accent,

@@ -101,6 +101,55 @@ void main() {
       expect(theme.colorScheme.primary, const Color(0xFF3685DF));
       expect(theme.colorScheme.brightness, Brightness.light);
     });
+
+    testWidgets('light gives stock widgets dark text, not the dark base\'s white',
+        (tester) async {
+      late ThemeData theme;
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(
+            colorScheme: const ColorScheme.dark(primary: Color(0xFF3685DF))),
+        home: ScreenTheme(
+          light: true,
+          child: Builder(builder: (context) {
+            theme = Theme.of(context);
+            return const SizedBox();
+          }),
+        ),
+      ));
+      expect(theme.textTheme.bodyLarge?.color, AppPalette.light.text);
+      expect(theme.primaryTextTheme.bodyLarge?.color, AppPalette.light.text);
+    });
+
+    testWidgets('the date range picker draws dark day numbers in light',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(
+            colorScheme: const ColorScheme.dark(primary: Color(0xFF3685DF))),
+        home: ScreenTheme(
+          light: true,
+          child: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDateRangePicker(
+                context: context,
+                firstDate: DateTime(2000),
+                lastDate: DateTime(2100),
+                initialDateRange: DateTimeRange(
+                    start: DateTime(2026, 11, 3), end: DateTime(2026, 11, 3)),
+              ),
+              child: const SizedBox(),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.byType(TextButton));
+      await tester.pumpAndSettle();
+
+      final day = tester.widget<RichText>(find.descendant(
+        of: find.text('10').first,
+        matching: find.byType(RichText),
+      ));
+      expect(day.text.style?.color?.computeLuminance(), lessThan(0.5));
+    });
   });
 
   group('CatAssets.themed', () {

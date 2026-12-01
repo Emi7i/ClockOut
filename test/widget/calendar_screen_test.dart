@@ -633,7 +633,7 @@ void main() {
       final addButton = tester.getRect(find.byType(AddLogButton));
       expect(find.byType(EndOfMonth), findsOneWidget);
       expect(art.top, greaterThan(lastPen.bottom));
-      expect(art.center.dx, closeTo(369 / 2, 1)); // in the middle
+      expect(art.center.dx, closeTo(369 / 2, 1));
       expect(art.overlaps(addButton), isFalse);
     });
 
