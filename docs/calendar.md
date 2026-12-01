@@ -28,7 +28,7 @@
   "Vacation".
 - **Edit pen:** every log row has one. It opens the add popup prefilled and
   titled "Edit log" with a "Save" button and a small red trash can that deletes
-  the log.
+  the log, then offers Undo in a snackbar (same as the range delete below).
 - **Add button** (`AddLogLauncher`, bottom right): one controller turns the
   plus (only the plus, not its frame) while the popup scales up in the middle
   of the screen over a dimming tap-to-close scrim that leaves the button

@@ -10,6 +10,7 @@ import '../widgets/confirm_delete_logs_dialog.dart';
 import '../widgets/daily_agenda.dart';
 import '../widgets/month_pager.dart';
 import '../widgets/month_year_picker_dialog.dart';
+import '../widgets/undo_delete_snackbar.dart';
 
 /// Expects a [CalendarBloc] above it in the tree.
 class CalendarScreen extends StatefulWidget {
@@ -93,19 +94,11 @@ class _CalendarScreenState extends State<CalendarScreen>
     if (!confirmed || !mounted) return;
 
     bloc.add(CalendarLogsDeleted(logs));
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        duration: const Duration(seconds: 6),
-        content: Text(logs.length == 1 ? 'Log deleted' : '${logs.length} logs deleted'),
-        action: SnackBarAction(
-          label: 'Undo',
-          // The calendar may have been left by the time Undo is tapped.
-          onPressed: () {
-            if (!bloc.isClosed) bloc.add(CalendarLogsRestored(logs));
-          },
-        ),
-      ));
+    showUndoDelete(
+      messenger: ScaffoldMessenger.of(context),
+      bloc: bloc,
+      logs: logs,
+    );
   }
 
   void _toggle() => _expansion.animateTo(_expansion.value > 0.5 ? 0 : 1);

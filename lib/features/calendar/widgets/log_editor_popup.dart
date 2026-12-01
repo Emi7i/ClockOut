@@ -8,6 +8,7 @@ import '../../../domain/entities/log_entry.dart';
 import '../../settings/bloc/settings_bloc.dart';
 import '../bloc/calendar_bloc.dart';
 import 'log_type_slider.dart';
+import 'undo_delete_snackbar.dart';
 
 /// Add and edit window. Vacation replaces everything below the type with a
 /// From/To range.
@@ -194,7 +195,14 @@ class _LogEditorPopupState extends State<LogEditorPopup> {
   }
 
   void _delete() {
-    context.read<CalendarBloc>().add(CalendarLogDeleted(widget.editing!));
+    final bloc = context.read<CalendarBloc>();
+    final deleted = widget.editing!;
+    bloc.add(CalendarLogDeleted(deleted));
+    showUndoDelete(
+      messenger: ScaffoldMessenger.of(context),
+      bloc: bloc,
+      logs: [deleted],
+    );
     widget.onClose();
   }
 

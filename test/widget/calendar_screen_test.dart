@@ -274,6 +274,31 @@ void main() {
       expect(find.text('Edit log'), findsNothing);
     });
 
+    testWidgets('undo after the trash can brings the log back', (tester) async {
+      final stored = [normalLog(id: 5)];
+      when(() => getLogs()).thenAnswer((_) async => List.of(stored));
+      when(() => repository.deleteLog(any())).thenAnswer((inv) async {
+        stored.removeWhere((l) => l.id == inv.positionalArguments.single);
+      });
+      when(() => repository.addLog(any())).thenAnswer((inv) async {
+        stored.add(inv.positionalArguments.single as LogEntry);
+      });
+      await pumpScreen(tester);
+      await tester.tap(pen());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Delete log'));
+      await tester.pumpAndSettle();
+      expect(stored, isEmpty);
+
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+
+      final restored =
+          verify(() => repository.addLog(captureAny())).captured.single as LogEntry;
+      expect(restored.id, 5);
+      expect(stored.map((l) => l.id), [5]);
+    });
+
     testWidgets('every kind of log has an edit pen', (tester) async {
       when(() => getLogs()).thenAnswer((_) async => [vacationLog()]);
       await pumpScreen(tester);
