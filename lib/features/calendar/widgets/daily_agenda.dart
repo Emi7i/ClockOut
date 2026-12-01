@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/entities/log_entry.dart';
 import '../bloc/calendar_bloc.dart';
 import 'agenda_section.dart';
+import 'end_of_month.dart';
 
 class DailyAgenda extends StatefulWidget {
   final void Function(LogEntry log) onEdit;
@@ -82,6 +83,7 @@ class _DailyAgendaState extends State<DailyAgenda> {
                   log: state.logOn(day),
                   onEdit: widget.onEdit,
                 ),
+              const EndOfMonth(),
             ],
           ),
         );

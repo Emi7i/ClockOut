@@ -10,6 +10,13 @@ import 'log_editor_popup.dart';
 class AddLogLauncher extends StatefulWidget {
   const AddLogLauncher({super.key});
 
+  /// How far the button reaches up from the bottom of the screen; content
+  /// that scrolls beneath it needs this much room at its end.
+  static const double clearance = AddLogButton.size + AddLogLauncherState._bottom;
+
+  /// How far the button reaches in from the right edge of the screen.
+  static const double sideClearance = AddLogButton.size + AddLogLauncherState._edge;
+
   @override
   State<AddLogLauncher> createState() => AddLogLauncherState();
 }

@@ -25,6 +25,12 @@
 - The agenda below the grid lists **every day of the visible month**, with
   "No event" on empty days. Tapping a date scrolls to it; swiping months
   switches the list (starting at today, or the 1st).
+- **End of month:** the agenda ends with the "End of month" card, and
+  scrolling stops there (`EndOfMonth`; art `assets/ui/end_of_month.png` for the
+  light theme, `end_of_month_dark.png` for the dark one). The card is as tall as
+  the Add button reaches (`AddLogLauncher.clearance`), so the last day's edit
+  pen scrolls clear of the button; the art is centered and narrows on small
+  phones to stay beside the button.
 - Cat per log (`CatAssets.forLog`): vacation → Vacation; remote → Remote work;
   bonus → Bonus time; left early → Early leave; otherwise → Worker. Titles:
   "Bonus N minutes", "Left early N minutes", "Just in time", "Remote work",
