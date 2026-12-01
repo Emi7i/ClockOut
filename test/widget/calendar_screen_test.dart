@@ -7,7 +7,12 @@ import 'package:clock_app/features/calendar/bloc/calendar_bloc.dart';
 import 'package:clock_app/features/calendar/screens/calendar_screen.dart';
 import 'package:clock_app/features/calendar/widgets/add_log_button.dart';
 import 'package:clock_app/features/calendar/widgets/bank_ring.dart';
+import 'package:clock_app/core/utils/month_grid.dart';
 import 'package:clock_app/features/calendar/widgets/calendar_handle.dart';
+import 'package:clock_app/features/calendar/widgets/calendar_header.dart';
+import 'package:clock_app/features/calendar/widgets/confirm_delete_logs_dialog.dart';
+import 'package:clock_app/features/calendar/widgets/day_cell.dart';
+import 'package:clock_app/features/calendar/widgets/month_year_picker_dialog.dart';
 import 'package:clock_app/features/calendar/widgets/log_editor_popup.dart';
 import 'package:clock_app/features/calendar/widgets/log_type_slider.dart';
 import 'package:clock_app/features/calendar/widgets/month_pager.dart';
@@ -78,7 +83,8 @@ void main() {
     await iceland.load();
   }
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(WidgetTester tester,
+      {Widget home = const CalendarScreen()}) async {
     await tester.runAsync(loadRoboto);
     tester.view.physicalSize = const Size(369 * 3, 755 * 3);
     tester.view.devicePixelRatio = 3;
@@ -99,12 +105,37 @@ void main() {
               ..add(const CalendarStarted()),
           ),
         ],
-        child: const MaterialApp(home: CalendarScreen()),
+        child: MaterialApp(home: home),
       ),
     );
     await tester.pump();
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the back arrow returns to the screen that opened the calendar',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CalendarScreen()),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(CalendarScreen), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CalendarScreen), findsNothing);
+  });
 
   double pagerHeight(WidgetTester tester) =>
       tester.getSize(find.byType(MonthPager)).height;
@@ -241,6 +272,31 @@ void main() {
 
       verify(() => repository.deleteLog(5)).called(1);
       expect(find.text('Edit log'), findsNothing);
+    });
+
+    testWidgets('undo after the trash can brings the log back', (tester) async {
+      final stored = [normalLog(id: 5)];
+      when(() => getLogs()).thenAnswer((_) async => List.of(stored));
+      when(() => repository.deleteLog(any())).thenAnswer((inv) async {
+        stored.removeWhere((l) => l.id == inv.positionalArguments.single);
+      });
+      when(() => repository.addLog(any())).thenAnswer((inv) async {
+        stored.add(inv.positionalArguments.single as LogEntry);
+      });
+      await pumpScreen(tester);
+      await tester.tap(pen());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Delete log'));
+      await tester.pumpAndSettle();
+      expect(stored, isEmpty);
+
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+
+      final restored =
+          verify(() => repository.addLog(captureAny())).captured.single as LogEntry;
+      expect(restored.id, 5);
+      expect(stored.map((l) => l.id), [5]);
     });
 
     testWidgets('every kind of log has an edit pen', (tester) async {
@@ -566,5 +622,299 @@ void main() {
     expect(offset(), lessThan(before));
     // The Nov 3 header is now visible in the agenda.
     expect(find.text('Tuesday, Nov 3'), findsOneWidget);
+  });
+
+  group('go to today', () {
+    CalendarBloc bloc(WidgetTester tester) =>
+        tester.element(find.byType(CalendarScreen)).read<CalendarBloc>();
+
+    testWidgets('the menu brings the calendar back to today from afar',
+        (tester) async {
+      await pumpScreen(tester);
+      bloc(tester).add(CalendarMonthChanged(DateTime(2027, 3)));
+      bloc(tester).add(CalendarDaySelected(DateTime(2027, 3, 9)));
+      await tester.pumpAndSettle();
+      expect(bloc(tester).state.visibleMonth, DateTime(2027, 3));
+
+      await tester.tap(find.byKey(CalendarHeader.moreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(CalendarHeader.goToTodayKey));
+      await tester.pumpAndSettle();
+
+      expect(bloc(tester).state.visibleMonth, DateTime(2026, 11));
+      expect(bloc(tester).state.selectedDay, DateTime(2026, 11, 23));
+      final today = find.byWidgetPredicate(
+        (w) =>
+            w is DayCell &&
+            MonthGrid.isSameDay(w.day, DateTime(2026, 11, 23)) &&
+            w.isSelected,
+      );
+      expect(today, findsOneWidget);
+    });
+
+    testWidgets('it also reselects today within the same month',
+        (tester) async {
+      await pumpScreen(tester);
+      bloc(tester).add(CalendarDaySelected(DateTime(2026, 11, 4)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(CalendarHeader.moreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(CalendarHeader.goToTodayKey));
+      await tester.pumpAndSettle();
+
+      expect(bloc(tester).state.selectedDay, DateTime(2026, 11, 23));
+    });
+  });
+
+  group('delete logs in a range', () {
+    LogEntry logOn(int day, int id) => LogEntry(
+          id: id,
+          date: DateTime(2026, 11, day, 7),
+          bonusTime: Duration.zero,
+          userEdited: false,
+          clockedInTime: DateTime(2026, 11, day, 7),
+          clockedOutTime: DateTime(2026, 11, day, 15),
+          onlineWork: false,
+        );
+
+    // Logs on the 3rd and 5th only: the 4th is a day without a log.
+    // A small stand-in store, so reloading after a delete or undo is real.
+    late List<LogEntry> stored;
+
+    setUp(() {
+      stored = [logOn(3, 31), logOn(5, 35), logOn(20, 40)];
+      when(() => getLogs()).thenAnswer((_) async => List.of(stored));
+      when(() => repository.deleteLogs(any())).thenAnswer((inv) async {
+        final ids = inv.positionalArguments.single as List<int>;
+        stored.removeWhere((l) => ids.contains(l.id));
+      });
+      when(() => repository.addLog(any())).thenAnswer((inv) async {
+        stored.add(inv.positionalArguments.single as LogEntry);
+      });
+    });
+
+    Future<void> openRangePicker(WidgetTester tester) async {
+      await tester.tap(find.byKey(CalendarHeader.moreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(CalendarHeader.deleteLogsKey));
+      await tester.pumpAndSettle();
+    }
+
+    // The range picker lists several months, so a day is found by its full
+    // date, not by its number.
+    Future<void> pickRange(WidgetTester tester, int from, int to) async {
+      final dialog = find.byType(DateRangePickerDialog);
+      for (final day in [from, to]) {
+        await tester.tap(find.descendant(
+          of: dialog,
+          matching: find.bySemanticsLabel(RegExp('November $day, 2026')),
+        ));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.descendant(of: dialog, matching: find.text('Save')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('confirming deletes the logs in the range and skips empty days',
+        (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+
+      expect(find.byType(ConfirmDeleteLogsDialog), findsOneWidget);
+      await tester.tap(find.byKey(ConfirmDeleteLogsDialog.confirmKey));
+      await tester.pumpAndSettle();
+
+      verify(() => repository.deleteLogs([31, 35])).called(1);
+      expect(find.byType(ConfirmDeleteLogsDialog), findsNothing);
+    });
+
+    testWidgets('undo puts the deleted logs back with their ids',
+        (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+      await tester.tap(find.byKey(ConfirmDeleteLogsDialog.confirmKey));
+      await tester.pumpAndSettle();
+      expect(stored.map((l) => l.id), [40]);
+
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+
+      final restored = verify(() => repository.addLog(captureAny()))
+          .captured
+          .cast<LogEntry>();
+      expect(restored.map((l) => l.id), [31, 35]);
+      expect(stored.map((l) => l.id), unorderedEquals([31, 35, 40]));
+    });
+
+    testWidgets('a day logged after the delete keeps its new log on undo',
+        (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+      await tester.tap(find.byKey(ConfirmDeleteLogsDialog.confirmKey));
+      await tester.pumpAndSettle();
+
+      // The user logs the 3rd again before pressing Undo.
+      tester
+          .element(find.byType(CalendarScreen))
+          .read<CalendarBloc>()
+          .add(CalendarLogsAdded([logOn(3, 99)]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+
+      expect(stored.map((l) => l.id), unorderedEquals([99, 35, 40]));
+    });
+
+    testWidgets('cancelling shows no undo', (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+      await tester.tap(find.byKey(ConfirmDeleteLogsDialog.cancelKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBarAction), findsNothing);
+    });
+
+    testWidgets('the confirmation counts only days that have a log',
+        (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+
+      final dialog = tester.widget<ConfirmDeleteLogsDialog>(
+          find.byType(ConfirmDeleteLogsDialog));
+      expect(dialog.count, 2);
+    });
+
+    testWidgets('cancelling deletes nothing', (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+
+      await tester.tap(find.byKey(ConfirmDeleteLogsDialog.cancelKey));
+      await tester.pumpAndSettle();
+
+      verifyNever(() => repository.deleteLogs(any()));
+      expect(find.byType(ConfirmDeleteLogsDialog), findsNothing);
+    });
+
+    testWidgets('a range with no logs does not ask to confirm',
+        (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 7, 9);
+
+      expect(find.byType(ConfirmDeleteLogsDialog), findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
+      verifyNever(() => repository.deleteLogs(any()));
+    });
+
+    testWidgets('closing the range picker does nothing', (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+
+      await tester.tap(find.descendant(
+        of: find.byType(DateRangePickerDialog),
+        matching: find.byType(CloseButton),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ConfirmDeleteLogsDialog), findsNothing);
+      verifyNever(() => repository.deleteLogs(any()));
+    });
+  });
+
+  group('month and year picker', () {
+    CalendarBloc bloc(WidgetTester tester) =>
+        tester.element(find.byType(CalendarScreen)).read<CalendarBloc>();
+
+    Finder dayCell(DateTime day) => find.byWidgetPredicate(
+          (w) => w is DayCell && MonthGrid.isSameDay(w.day, day),
+        );
+
+    Future<void> openPicker(WidgetTester tester) async {
+      await tester.tap(find.byKey(CalendarHeader.titleKey));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pickMonth(WidgetTester tester, int month) async {
+      await tester.tap(find.byKey(MonthYearPickerDialog.monthKey(month)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the grid follows the bloc when the month changes elsewhere',
+        (tester) async {
+      await pumpScreen(tester);
+
+      bloc(tester).add(CalendarMonthChanged(DateTime(2027, 3)));
+      await tester.pumpAndSettle();
+
+      expect(bloc(tester).state.visibleMonth, DateTime(2027, 3));
+      expect(dayCell(DateTime(2027, 3, 15)), findsOneWidget);
+    });
+
+    testWidgets('picking a month jumps the calendar there', (tester) async {
+      await pumpScreen(tester);
+      await openPicker(tester);
+
+      await pickMonth(tester, 3);
+
+      expect(find.byType(MonthYearPickerDialog), findsNothing);
+      expect(bloc(tester).state.visibleMonth, DateTime(2026, 3));
+      expect(dayCell(DateTime(2026, 3, 15)), findsOneWidget);
+    });
+
+    testWidgets('the year arrows change the year before picking',
+        (tester) async {
+      await pumpScreen(tester);
+      await openPicker(tester);
+
+      await tester.tap(find.byKey(MonthYearPickerDialog.nextYearKey));
+      await tester.pumpAndSettle();
+      await pickMonth(tester, 5);
+
+      expect(bloc(tester).state.visibleMonth, DateTime(2027, 5));
+      expect(dayCell(DateTime(2027, 5, 15)), findsOneWidget);
+    });
+
+    testWidgets('the year list picks a far-away year', (tester) async {
+      await pumpScreen(tester);
+      await openPicker(tester);
+
+      await tester.tap(find.byKey(MonthYearPickerDialog.yearKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2020'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(YearPicker), findsNothing);
+      await pickMonth(tester, 1);
+      expect(bloc(tester).state.visibleMonth, DateTime(2020, 1));
+    });
+
+    testWidgets('dismissing the picker leaves the month alone', (tester) async {
+      await pumpScreen(tester);
+      await openPicker(tester);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MonthYearPickerDialog), findsNothing);
+      expect(bloc(tester).state.visibleMonth, DateTime(2026, 11));
+    });
+
+    testWidgets('swiping still works after a jump', (tester) async {
+      await pumpScreen(tester);
+      await openPicker(tester);
+      await pickMonth(tester, 3);
+
+      await tester.drag(find.byType(MonthPager), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+
+      expect(bloc(tester).state.visibleMonth, DateTime(2026, 4));
+    });
   });
 }

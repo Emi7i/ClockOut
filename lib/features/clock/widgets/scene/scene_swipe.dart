@@ -2,14 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/constants.dart';
 
-/// Where a swipe sends the scene.
 enum SceneTarget { day, night }
 
-/// Direction rule, as a pure function so it can be unit-tested.
-///
-/// Only the DIRECTION of the swipe matters, never its speed or length: up
-/// goes to Night, down goes to Day. Returns null when the movement is too
-/// small to count (a tap or a wobble).
+/// Only the DIRECTION matters, never speed or length. Null when the movement is
+/// too small to count.
 SceneTarget? sceneTargetForSwipe(
   double totalDy, {
   double minDistance = AppConstants.sceneSwipeMinDistance,
@@ -18,11 +14,9 @@ SceneTarget? sceneTargetForSwipe(
   return totalDy < 0 ? SceneTarget.night : SceneTarget.day;
 }
 
-/// Runs the scene [controller] to [target] at the fixed timeline speed (a full
-/// run takes [AppConstants.sceneDuration], a partial one less), turning around
-/// from where it is if it is already moving the other way. This is THE way the
-/// scene moves: a swipe, a tap on the sliding arrows and a ringing alarm all
-/// use it, so they all look the same.
+/// Runs the scene [controller] to [target] at the fixed timeline speed, turning
+/// around from where it is. THE way the scene moves: swipe, tap on the arrows
+/// and a ringing alarm all use it.
 void playScene(AnimationController controller, SceneTarget target) {
   final to = target == SceneTarget.night ? 1.0 : 0.0;
   final remaining = (to - controller.value).abs();
@@ -34,13 +28,8 @@ void playScene(AnimationController controller, SceneTarget target) {
   );
 }
 
-/// Vertical swipe that triggers the Day↔Night animation.
-///
-/// The scene does NOT follow the finger. Once the swipe has moved far enough
-/// to be deliberate, the shared [controller] runs to 0 (Day) or 1 (Night) at
-/// the fixed timeline speed ([AppConstants.sceneDuration] for a full run), no
-/// matter how fast or how far the finger went. A swipe the other way while it
-/// is running turns it around from where it is, at the same speed.
+/// The scene does NOT follow the finger: once the swipe is deliberate it runs
+/// at the fixed speed.
 class SceneSwipe extends StatefulWidget {
   final AnimationController controller;
   final Widget child;

@@ -4,23 +4,6 @@ import '../core/constants/constants.dart';
 import 'glass_button.dart';
 import 'glass_surface.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  GLASS TOP BAR
-///  The top bar of the home scene (Figma "UFO - animation"): Settings, the
-///  clock, the Alarm button and the Calendar, all smoked glass. What is lit
-///  takes the user's accent colour.
-///
-///  It is laid out as in the 388-wide Figma frame and scaled by the screen's
-///  width, so it looks the same on every phone. Its height is
-///  [AppDimensions.topBarHeight] (also scaled).
-///
-///  Parameters:
-///    [timeLabel]       – the time shown on the clock, e.g. "8:55 am"
-///    [alarmOn]         – whether the alarm is on (lit) or off (graphite)
-///    [onSettingsTap]   – opens Settings
-///    [onAlarmTap]      – switches the alarm; the caller flips [alarmOn]
-///    [onCalendarTap]   – opens the Calendar
-/// ─────────────────────────────────────────────────────────────
 class GlassTopBar extends StatelessWidget {
   final String timeLabel;
   final bool alarmOn;
@@ -37,10 +20,8 @@ class GlassTopBar extends StatelessWidget {
     required this.onCalendarTap,
   });
 
-  /// The width of the Figma frame everything below is measured in.
   static const double designWidth = 388;
 
-  // Where each piece sits in that frame (left, top) and the clock's size.
   static const Offset _settings = Offset(23, 14);
   static const Offset _clock = Offset(88, 14);
   static const Size _clockSize = Size(145.5, 54.57);

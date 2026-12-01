@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
 
-/// Drag handle below the calendar. Drag up to condense, down to expand;
-/// tap to toggle.
 class CalendarHandle extends StatelessWidget {
   final GestureDragUpdateCallback onDragUpdate;
   final GestureDragEndCallback onDragEnd;

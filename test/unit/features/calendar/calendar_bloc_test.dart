@@ -97,6 +97,20 @@ void main() {
   );
 
   blocTest<CalendarBloc, CalendarState>(
+    'asking for today shows its month and selects it',
+    build: build,
+    act: (bloc) {
+      bloc.add(CalendarMonthChanged(DateTime(2028, 2)));
+      bloc.add(CalendarDaySelected(DateTime(2028, 2, 9)));
+      bloc.add(const CalendarTodayRequested());
+    },
+    verify: (bloc) {
+      expect(bloc.state.visibleMonth, DateTime(2026, 11));
+      expect(bloc.state.selectedDay, DateTime(2026, 11, 23));
+    },
+  );
+
+  blocTest<CalendarBloc, CalendarState>(
     'day selection strips the time',
     build: build,
     act: (bloc) => bloc.add(CalendarDaySelected(DateTime(2026, 11, 25, 14))),
@@ -235,6 +249,144 @@ void main() {
       verify(() => getLogs()).called(1);
     },
   );
+
+  blocTest<CalendarBloc, CalendarState>(
+    'deleting several logs removes them together and reloads once',
+    setUp: () {
+      when(() => repository.deleteLogs(any())).thenAnswer((_) async {});
+      when(() => getLogs()).thenAnswer((_) async => []);
+    },
+    build: build,
+    act: (bloc) => bloc.add(CalendarLogsDeleted([
+      log(DateTime(2026, 11, 20, 7), 0, id: 3),
+      log(DateTime(2026, 11, 21, 7), 0, id: 4),
+      log(DateTime(2026, 11, 22, 7), 0), // not stored yet: no id to delete
+    ])),
+    verify: (_) {
+      verify(() => repository.deleteLogs([3, 4])).called(1);
+      verifyNever(() => repository.deleteLog(any()));
+      verify(() => getLogs()).called(1);
+    },
+  );
+
+  blocTest<CalendarBloc, CalendarState>(
+    'deleting nothing does not touch the repository',
+    build: build,
+    act: (bloc) => bloc.add(const CalendarLogsDeleted([])),
+    verify: (_) {
+      verifyNever(() => repository.deleteLogs(any()));
+      verifyNever(() => getLogs());
+    },
+  );
+
+  blocTest<CalendarBloc, CalendarState>(
+    'restoring puts the logs back with their ids and reloads once',
+    setUp: () {
+      when(() => repository.addLog(any())).thenAnswer((_) async {});
+      when(() => getLogs()).thenAnswer((_) async => []);
+    },
+    build: build,
+    act: (bloc) => bloc.add(CalendarLogsRestored([
+      log(DateTime(2026, 11, 20, 7), 30, id: 3),
+      log(DateTime(2026, 11, 21, 7), 0, id: 4),
+    ])),
+    verify: (bloc) {
+      final saved =
+          verify(() => repository.addLog(captureAny())).captured.cast<LogEntry>();
+      expect(saved.map((l) => l.id), [3, 4]);
+      expect(saved.first.bonusTime, const Duration(minutes: 30));
+      verify(() => getLogs()).called(1);
+      // Restoring is not a selection change.
+      expect(bloc.state.selectedDay, DateTime(2026, 11, 23));
+    },
+  );
+
+  blocTest<CalendarBloc, CalendarState>(
+    'restoring skips a day that has a log again (one log per day)',
+    setUp: () => when(() => getLogs()).thenAnswer((_) async => [
+          log(DateTime(2026, 11, 20, 9), 0, id: 9),
+        ]),
+    build: build,
+    act: (bloc) async {
+      bloc.add(const CalendarStarted());
+      await bloc.stream.firstWhere((s) => !s.isLoading);
+      when(() => repository.addLog(any())).thenAnswer((_) async {});
+      bloc.add(CalendarLogsRestored([
+        log(DateTime(2026, 11, 20, 7), 0, id: 3), // taken since the delete
+        log(DateTime(2026, 11, 21, 7), 0, id: 4),
+      ]));
+    },
+    verify: (_) {
+      final saved =
+          verify(() => repository.addLog(captureAny())).captured.cast<LogEntry>();
+      expect(saved.map((l) => l.id), [4]);
+    },
+  );
+
+  blocTest<CalendarBloc, CalendarState>(
+    'restoring when every day is taken changes nothing',
+    setUp: () => when(() => getLogs()).thenAnswer((_) async => [
+          log(DateTime(2026, 11, 20, 9), 0, id: 9),
+        ]),
+    build: build,
+    act: (bloc) async {
+      bloc.add(const CalendarStarted());
+      await bloc.stream.firstWhere((s) => !s.isLoading);
+      bloc.add(CalendarLogsRestored([log(DateTime(2026, 11, 20, 7), 0, id: 3)]));
+    },
+    verify: (_) {
+      verifyNever(() => repository.addLog(any()));
+      verify(() => getLogs()).called(1); // only the initial load
+    },
+  );
+
+  group('logs between two days', () {
+    Future<CalendarState> loaded(CalendarBloc bloc) async {
+      bloc.add(const CalendarStarted());
+      return bloc.stream.firstWhere((s) => !s.isLoading);
+    }
+
+    setUp(() => when(() => getLogs()).thenAnswer((_) async => [
+          log(DateTime(2026, 11, 3, 7), 0, id: 1),
+          log(DateTime(2026, 11, 5, 7), 0, id: 2),
+          log(DateTime(2026, 11, 10, 15, 30), 0, id: 3), // logged mid-afternoon
+          log(DateTime(2026, 11, 11, 7), 0, id: 4),
+        ]));
+
+    test('include both end days whatever time of day they were logged',
+        () async {
+      final state = await loaded(build());
+
+      final ids = state
+          .logsBetween(DateTime(2026, 11, 3), DateTime(2026, 11, 10))
+          .map((l) => l.id);
+      expect(ids, [1, 2, 3]);
+    });
+
+    test('skip days without a log and come back oldest first', () async {
+      final state = await loaded(build());
+
+      final ids = state
+          .logsBetween(DateTime(2026, 11, 4), DateTime(2026, 11, 9))
+          .map((l) => l.id);
+      expect(ids, [2]);
+    });
+
+    test('are empty when nothing was logged in the range', () async {
+      final state = await loaded(build());
+
+      expect(state.logsBetween(DateTime(2026, 12), DateTime(2026, 12, 31)),
+          isEmpty);
+    });
+
+    test('a single day range finds that day', () async {
+      final state = await loaded(build());
+
+      final logs =
+          state.logsBetween(DateTime(2026, 11, 10), DateTime(2026, 11, 10));
+      expect(logs.map((l) => l.id), [3]);
+    });
+  });
 
   group('the bank starts from the starting balance', () {
     test('bank = starting balance + every log', () async {

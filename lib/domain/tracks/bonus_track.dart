@@ -1,20 +1,12 @@
 import '../../core/constants/app_constants.dart';
 
-/// Where the user stands on the bonus-hours track: progress towards the next
-/// full day (8 h) of the time bank.
 class BonusStatus {
-  /// The whole time bank.
   final Duration balance;
 
-  /// Full days (8 h) the bank holds right now; a bank-paid vacation day takes
-  /// one of them.
   final int daysReady;
 
-  /// What is left over after those days (zero for an exact multiple, negative
-  /// when the bank is overdrawn).
   final Duration remainder;
 
-  /// 0 … 1 towards the next day.
   final double progress;
 
   const BonusStatus({
@@ -25,13 +17,8 @@ class BonusStatus {
   });
 }
 
-/// Bonus hours: every [perDay] (8 h) of the bank is one full day, which can
-/// pay for a vacation day taken from the bank.
-///
-/// Progress is the way to the next day: `(balance mod 8 h) / 8 h`. It wraps
-/// every 8 hours, but an exact multiple stays at the END of the track
-/// ("1 day ready, 0 h over") and only wraps once the balance goes past it.
-/// Nothing earned (zero, or an overdrawn bank) sits at the start.
+/// An exact multiple of a day stays at the END of the track; it only wraps once
+/// past it.
 BonusStatus bonusStatus(
   Duration balance, {
   Duration perDay = AppConstants.bonusPerVacationDay,

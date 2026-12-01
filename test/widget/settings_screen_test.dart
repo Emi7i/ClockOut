@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:clock_app/core/constants/app_constants.dart';
 import 'package:clock_app/domain/entities/app_theme_mode.dart';
-import 'package:clock_app/features/logs/bloc/logs_bloc.dart';
 import 'package:clock_app/features/settings/bloc/bank_balance_cubit.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
 import 'package:clock_app/features/settings/screens/settings_screen.dart';
@@ -20,9 +19,6 @@ import 'package:mocktail/mocktail.dart';
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
 
-class _MockLogsBloc extends MockBloc<LogsEvent, LogsState>
-    implements LogsBloc {}
-
 class _MockBankCubit extends MockCubit<BankBalanceState>
     implements BankBalanceCubit {}
 
@@ -31,12 +27,10 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const SettingsStarted());
-    registerFallbackValue(const LogsStarted());
     registerFallbackValue(Duration.zero);
   });
 
   late _MockSettingsBloc settingsBloc;
-  late _MockLogsBloc logsBloc;
   late _MockBankCubit bankCubit;
   late int backTaps;
   // What the alarm sound switch reported, in order.
@@ -75,7 +69,6 @@ void main() {
     addTearDown(tester.view.reset);
 
     settingsBloc = _MockSettingsBloc();
-    logsBloc = _MockLogsBloc();
     backTaps = 0;
     alarmSoundChanges = [];
     when(() => settingsBloc.state).thenReturn(SettingsLoaded(
@@ -86,7 +79,6 @@ void main() {
       remoteDaysPerWeek: remoteDays,
       themeMode: themeMode,
     ));
-    when(() => logsBloc.state).thenReturn(const LogsLoading());
     bankCubit = _MockBankCubit();
     when(() => bankCubit.state).thenReturn(BankBalanceState(bank));
     when(() => bankCubit.adjustTo(any())).thenAnswer((_) async {});
@@ -94,7 +86,6 @@ void main() {
     await tester.pumpWidget(MultiBlocProvider(
       providers: [
         BlocProvider<SettingsBloc>.value(value: settingsBloc),
-        BlocProvider<LogsBloc>.value(value: logsBloc),
       ],
       child: MaterialApp(
         theme: ThemeData(colorScheme: const ColorScheme.dark(primary: accent)),
@@ -758,7 +749,8 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      verifyNever(() => logsBloc.add(any()));
+      verifyNever(
+          () => settingsBloc.add(any(that: isA<AllLogsDeleteRequested>())));
       expect(find.text('Delete all logs?'), findsNothing);
     });
 
@@ -770,7 +762,7 @@ void main() {
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
-      verify(() => logsBloc.add(any(that: isA<LogsDeleteAllRequested>())))
+      verify(() => settingsBloc.add(any(that: isA<AllLogsDeleteRequested>())))
           .called(1);
       expect(find.text('Delete all logs?'), findsNothing);
     });

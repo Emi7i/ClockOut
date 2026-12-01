@@ -1,19 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  DAY COUNT EDITOR
-///  The inside of the "Vacation days per year" and "Remote days per week"
-///  dialogs: a number of days in big accent type, a − and a + button for exact
-///  changes and a slider for big ones. It stops at [min] and [max] (the
-///  buttons dim there).
-///
-///  Parameters:
-///    [initial]    – the number of days now
-///    [min], [max] – the limits (inclusive)
-///    [onChanged]  – the chosen number of days, every time it changes
-///    [note]       – an optional small line under the slider
-/// ─────────────────────────────────────────────────────────────
 class DayCountEditor extends StatefulWidget {
   final int initial;
   final int min;
@@ -30,7 +17,6 @@ class DayCountEditor extends StatefulWidget {
     this.note,
   });
 
-  /// "22 days", "1 day".
   static String label(int days) => days == 1 ? '1 day' : '$days days';
 
   @override
@@ -55,8 +41,7 @@ class _DayCountEditorState extends State<DayCountEditor> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Scaled down on a very narrow dialog (the row is 240 wide) instead of
-        // overflowing it.
+        // Scaled down on a very narrow dialog instead of overflowing.
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
@@ -113,7 +98,7 @@ class _DayCountEditorState extends State<DayCountEditor> {
   }
 }
 
-/// A round − / + button; dim and inert when [onTap] is null (at the limit).
+/// Dim and inert when [onTap] is null (at the limit).
 class _StepButton extends StatelessWidget {
   final IconData icon;
   final String label;

@@ -1,26 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  SETTINGS ROW (a "setting item" card of the Figma Settings mock)
-///  A dark rounded card: the setting's icon in a small box on the left, its
-///  name, and an optional trailing widget on the right.
-///  Add a new settings entry by adding a [SettingsRow] under a section in
-///  SettingsScreen — no other changes needed.
-///
-///  Sizes are the mock's design px (369-wide frame); [scale] is the screen's
-///  width over that, so the card looks the same on every phone.
-/// ─────────────────────────────────────────────────────────────
 class SettingsRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final Color? accentColor;
 
-  /// Optional widget on the far right (e.g. "12h" / "+15" label).
   final Widget? trailing;
 
-  /// The screen's width over [AppDimensions.settingsDesignWidth].
   final double scale;
 
   const SettingsRow({
@@ -56,7 +44,6 @@ class SettingsRow extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 11 * s),
             child: Row(
               children: [
-                // ── Icon box ──────────────────────────────────
                 Container(
                   width: AppDimensions.settingIconBoxWidth * s,
                   height: AppDimensions.settingIconBoxHeight * s,
@@ -69,7 +56,6 @@ class SettingsRow extends StatelessWidget {
 
                 SizedBox(width: 12 * s),
 
-                // ── Label ──────────────────────────────────────
                 Expanded(
                   child: Text(
                     label,
@@ -80,7 +66,6 @@ class SettingsRow extends StatelessWidget {
                   ),
                 ),
 
-                // ── Optional trailing ──────────────────────────
                 if (trailing != null)
                   Padding(
                     padding: EdgeInsets.only(left: 8 * s),

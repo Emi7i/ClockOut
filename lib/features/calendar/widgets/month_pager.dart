@@ -7,19 +7,15 @@ import '../bloc/calendar_bloc.dart';
 import 'day_cell.dart';
 import 'sensitive_page_physics.dart';
 
-/// Horizontally swipeable months, Sunday–Saturday.
-///
 /// [expansion] runs from 1 (whole month) to 0 (only the selected week).
 class MonthPager extends StatefulWidget {
   final Animation<double> expansion;
 
   const MonthPager({super.key, required this.expansion});
 
-  /// Height of one week row. Leaves room for a cat above each number.
   static const double rowHeight = 68;
   static const double weekdayLabelsHeight = 28;
 
-  /// Pager height for [weeks] rows at [expansion] (0–1).
   static double heightFor(double weeks, double expansion) =>
       weekdayLabelsHeight + rowHeight + (weeks - 1) * rowHeight * expansion;
 
@@ -28,7 +24,6 @@ class MonthPager extends StatefulWidget {
 }
 
 class _MonthPagerState extends State<MonthPager> {
-  /// Page the pager starts on; months are offsets from [_baseMonth].
   static const int _initialPage = 1200;
 
   late final DateTime _baseMonth;
@@ -53,23 +48,43 @@ class _MonthPagerState extends State<MonthPager> {
   DateTime _monthForPage(int page) =>
       MonthGrid.shiftMonth(_baseMonth, page - _initialPage);
 
+  int _pageFor(DateTime month) =>
+      _initialPage +
+      (month.year - _baseMonth.year) * 12 +
+      (month.month - _baseMonth.month);
+
+  /// Brings the pager to a month chosen elsewhere (e.g. the header picker).
+  void _followMonth(DateTime month) {
+    final page = _pageFor(month);
+    if (_controller.page?.round() == page) return;
+    // jumpTo ends with a ballistic step that reads this; stale, it springs back.
+    _dragStartPage = page;
+    _controller.jumpToPage(page);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return NotificationListener<ScrollStartNotification>(
-      onNotification: (n) {
-        if (n.dragDetails != null) _dragStartPage = _controller.page!.round();
-        return false;
-      },
-      child: PageView.builder(
-        controller: _controller,
-        pageSnapping: false, // snapping handled by SensitivePagePhysics
-        physics: SensitivePagePhysics(startPage: () => _dragStartPage),
-        onPageChanged: (page) => context
-            .read<CalendarBloc>()
-            .add(CalendarMonthChanged(_monthForPage(page))),
-        itemBuilder: (_, page) => _MonthPage(
-          month: _monthForPage(page),
-          expansion: widget.expansion,
+    return BlocListener<CalendarBloc, CalendarState>(
+      listenWhen: (prev, curr) => prev.visibleMonth != curr.visibleMonth,
+      listener: (_, state) => _followMonth(state.visibleMonth),
+      child: NotificationListener<ScrollStartNotification>(
+        onNotification: (n) {
+          if (n.dragDetails != null) {
+            _dragStartPage = _controller.page!.round();
+          }
+          return false;
+        },
+        child: PageView.builder(
+          controller: _controller,
+          pageSnapping: false, // snapping handled by SensitivePagePhysics
+          physics: SensitivePagePhysics(startPage: () => _dragStartPage),
+          onPageChanged: (page) => context
+              .read<CalendarBloc>()
+              .add(CalendarMonthChanged(_monthForPage(page))),
+          itemBuilder: (_, page) => _MonthPage(
+            month: _monthForPage(page),
+            expansion: widget.expansion,
+          ),
         ),
       ),
     );

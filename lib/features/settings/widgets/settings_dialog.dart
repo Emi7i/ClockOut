@@ -2,23 +2,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  SETTINGS DIALOG
-///  The window every Settings pop-up uses (accent colour, alarm delay, delete
-///  all logs), dressed like the calendar's add/edit popup: near-black card, a
-///  hairline in the accent, a title with a short accent underline and a grey
-///  Cancel next to a coloured confirm button.
-///
-///  [onConfirm] runs when the confirm button is pressed, then the dialog
-///  closes. Cancel just closes it.
-///
-///  Parameters:
-///    [title]          – heading
-///    [child]          – the content between the title and the buttons
-///    [confirmLabel]   – "Save", "Set", "Delete" …
-///    [confirmColor]   – fill of the confirm button (default: the accent;
-///                       the delete dialog passes [AppColors.negative])
-/// ─────────────────────────────────────────────────────────────
 class SettingsDialog extends StatelessWidget {
   final String title;
   final Widget child;
@@ -39,8 +22,7 @@ class SettingsDialog extends StatelessWidget {
   static const double _sideInset = AppDimensions.spaceMd;
   static const double _sidePadding = 20;
 
-  /// How wide [child] can be: the dialog's width on this screen minus its
-  /// padding. Content with a fixed width (the colour picker) sizes itself by it.
+  /// Content with a fixed width (the colour picker) sizes itself by it.
   static double contentWidth(BuildContext context) {
     final screen = MediaQuery.sizeOf(context).width;
     return math.min(_maxWidth, screen - 2 * _sideInset) - 2 * _sidePadding;
@@ -90,7 +72,6 @@ class SettingsDialog extends StatelessWidget {
                     child: _DialogButton(
                       label: 'Cancel',
                       color: palette.cancel,
-                      // The grey button's label is the look's text colour.
                       labelColor: palette.text,
                       onTap: () => Navigator.of(context).pop(),
                     ),
@@ -116,14 +97,13 @@ class SettingsDialog extends StatelessWidget {
   }
 }
 
-/// A rounded, filled button. Its label turns dark on a light fill (a pale
-/// accent such as lime would be unreadable with white text).
+/// Its label turns dark on a light fill: a pale accent such as lime is
+/// unreadable with white text.
 class _DialogButton extends StatelessWidget {
   final String label;
   final Color color;
   final VoidCallback onTap;
 
-  /// The label colour; by default dark on a light fill and white on a dark one.
   final Color? labelColor;
 
   const _DialogButton({

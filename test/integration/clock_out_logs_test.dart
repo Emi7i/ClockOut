@@ -138,12 +138,14 @@ void main() {
     });
 
     test('two shifts on the same day leave one entry: the latest', () async {
-      final first = DateTime.now().subtract(const Duration(hours: 5));
+      // Yesterday, so both are in the past and on one day whatever the time is.
+      final now = DateTime.now();
+      final first = DateTime(now.year, now.month, now.day - 1, 8);
       await sessions.clockIn();
       await sessions.updateActiveClockInTime(first);
       await sessions.clockOut();
 
-      final second = DateTime.now().subtract(const Duration(hours: 1));
+      final second = DateTime(now.year, now.month, now.day - 1, 14);
       await sessions.clockIn();
       await sessions.updateActiveClockInTime(second);
       await sessions.clockOut();

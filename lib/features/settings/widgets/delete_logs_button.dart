@@ -2,22 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
 import 'settings_dialog.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  DELETE LOGS BUTTON
-///  Red-outlined button, the last item of the "> other" section of Settings.
-///  It is as wide and tall as a setting card and has its corner radius, so it
-///  lines up with them; it stays red.
-///  Shows a confirmation dialog before firing [onConfirmed].
-///  Swap [label] or [confirmMessage] to change copy.
-/// ─────────────────────────────────────────────────────────────
 class DeleteLogsButton extends StatelessWidget {
   final VoidCallback onConfirmed;
 
-  /// The screen's width over [AppDimensions.settingsDesignWidth] (as for
-  /// `SettingsRow`).
   final double scale;
 
-  /// ← Change button copy here
   final String label = 'Delete all Logs';
   final String confirmMessage =
       'This will permanently delete all clock logs. Continue?';

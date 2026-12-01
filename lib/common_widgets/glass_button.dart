@@ -6,13 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../core/constants/constants.dart';
 import 'glass_surface.dart';
 
-/// The pictures on the glass buttons (Figma "Settings icon", "Calendar icon",
-/// "Sound on" / "Sound · inactive": the Alarm button). [back] is the Settings
-/// screen's back arrow, drawn in the same stroke so it sits where the gear was.
+/// [back] is the Settings screen's back arrow, in the same stroke as the gear.
 enum GlassIcon { settings, calendar, alarm, back }
 
-/// One SVG of an icon: where it sits in the icon's 24 × 24 frame, with the size
-/// of the file itself (its root width and height, which include the stroke).
 class _Part {
   final String asset;
   final double left;
@@ -30,7 +26,6 @@ const _parts = <GlassIcon, List<_Part>>{
   GlassIcon.calendar: [
     _Part('assets/icons/glass_calendar.svg', 2.7, 2.2, 18.6, 19.6),
   ],
-  // The speaker and its waves are two files, as in Figma.
   GlassIcon.alarm: [
     _Part('assets/icons/glass_alarm_speaker.svg', 1.7, 4.2, 9.6, 15.6),
     _Part('assets/icons/glass_alarm_waves.svg', 13.7, 4.2, 8.1, 15.6),
@@ -40,19 +35,14 @@ const _parts = <GlassIcon, List<_Part>>{
   ],
 };
 
-/// A glass button (Figma 57 × 54): [icon] on smoked glass.
-///
-/// [lit] buttons glow in the user's accent colour (icon, glow and the light
-/// along the bottom all take it); an unlit one is dark graphite with a grey
-/// icon (the alarm button when the alarm is off). [scale] is how much bigger
-/// than the Figma frame it is drawn.
+/// Smoked glass (Figma "Liquid glass"). Lit takes the user's accent; unlit is
+/// graphite (alarm off).
 class GlassButton extends StatefulWidget {
   final GlassIcon icon;
   final bool lit;
   final VoidCallback onTap;
   final String semanticLabel;
 
-  /// Set for an on/off button, so screen readers say which it is.
   final bool? toggled;
   final double scale;
 
@@ -68,7 +58,6 @@ class GlassButton extends StatefulWidget {
 
   static const Size designSize = Size(57, 54);
 
-  /// How long switching between lit and unlit takes.
   static const Duration switchDuration = Duration(milliseconds: 200);
 
   @override
@@ -145,8 +134,6 @@ class _GlassButtonState extends State<GlassButton> {
   }
 }
 
-/// An icon in its 24 × 24 frame, in [color], with the soft glow of Figma's
-/// icon shadows (a tight one and a wide one, both in [color]) when [glow].
 class GlassGlyph extends StatelessWidget {
   final GlassIcon icon;
   final Color color;
@@ -163,8 +150,6 @@ class GlassGlyph extends StatelessWidget {
 
   static const double frame = 24;
 
-  /// Figma's icon shadows: `0 0 9 …20 %` and `0 0 5 …44 %` (blur radius, so
-  /// the Gaussian's sigma is half of it).
   static const double wideBlur = 9;
   static const double wideAlpha = 0.2;
   static const double tightBlur = 5;
@@ -190,6 +175,7 @@ class GlassGlyph extends StatelessWidget {
       );
 
   Widget _glowing(double blur, double alpha) {
+    // Blur sigma is half the CSS blur radius.
     final sigma = blur / 2 * scale;
     return ImageFiltered(
       imageFilter: ui.ImageFilter.blur(

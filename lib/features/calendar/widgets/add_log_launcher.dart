@@ -3,14 +3,10 @@ import 'add_log_button.dart';
 import '../../../domain/entities/log_entry.dart';
 import 'log_editor_popup.dart';
 
-/// The floating add button plus the popup it opens.
-///
-/// One controller drives everything so it stays in sync: the plus turns
-/// 180° + 45° while the popup grows in the middle of the screen. Layers, bottom
-/// to top: a scrim dimming everything (tap to close), the popup, the button —
-/// the button stays undimmed on top so it doubles as the close control.
-///
-/// Must be a direct child of a [Stack] that fills the screen.
+/// The floating add button plus its popup, driven by ONE controller so they
+/// stay in sync. Layers, bottom to top: scrim (tap to close), popup, button
+/// (undimmed, so it doubles as the close control). Must be a direct child of a
+/// [Stack] that fills the screen.
 class AddLogLauncher extends StatefulWidget {
   const AddLogLauncher({super.key});
 
@@ -23,14 +19,11 @@ class AddLogLauncherState extends State<AddLogLauncher>
   static const double _edge = 18;
   static const double _bottom = 24;
 
-  /// Space left on each side of the popup, and its widest size on big screens.
   static const double _popupMargin = 16;
   static const double _popupMaxWidth = 420;
 
-  /// Dimming over everything except the popup and the button.
   static const Color _scrimColor = Color(0x99000000);
 
-  /// 180° + 45°, in turns.
   static const double _openTurns = 0.625;
 
   late final AnimationController _controller = AnimationController(
@@ -53,14 +46,12 @@ class AddLogLauncherState extends State<AddLogLauncher>
     super.dispose();
   }
 
-  /// The log being edited while the popup is open, or `null` when adding.
   LogEntry? _editing;
 
   bool get _isOpen =>
       _controller.status == AnimationStatus.forward ||
       _controller.status == AnimationStatus.completed;
 
-  /// Opens the popup — to add a log, or to edit [editing].
   void open({LogEntry? editing}) {
     setState(() => _editing = editing);
     _controller.forward();
@@ -70,8 +61,6 @@ class AddLogLauncherState extends State<AddLogLauncher>
 
   void _close() => _controller.reverse();
 
-  /// The popup scaled up, as a whole, to nearly the full screen width (its
-  /// layout is designed at 209×262 and keeps its proportions).
   Widget _centeredPopup() {
     return LayoutBuilder(
       builder: (context, constraints) {

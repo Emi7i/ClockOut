@@ -8,23 +8,17 @@ import '../../bloc/clock_bloc.dart';
 import 'scene_layout.dart';
 import 'scene_timeline.dart';
 
-/// What the running-shift screen shows, from the state of the shift.
 enum ShiftPanelMode {
-  /// No shift is running.
   none,
 
-  /// The shift is running: start time, countdown, the two small buttons.
   running,
 
-  /// The 8 hours are over and nothing rings: the "End shift" sign and the
-  /// countdown to the next alarm.
   over,
 
-  /// An alarm is ringing: the "Stop alarm" sign.
   ringing,
 }
 
-/// A ringing alarm comes first, then the shift being over, then running.
+/// Ringing wins, then over, then running.
 ShiftPanelMode shiftPanelMode(ClockActive? active) {
   if (active == null) return ShiftPanelMode.none;
   if (active.isRinging) return ShiftPanelMode.ringing;
@@ -32,27 +26,15 @@ ShiftPanelMode shiftPanelMode(ClockActive? active) {
   return ShiftPanelMode.running;
 }
 
-/// Everything the Figma screens `36:4521` (running), `90:777` (shift over) and
-/// `94:2730` (alarm ringing) put around the UFO once it has landed:
-///
-///  * running  – "Change start time", "Shift started at 8:00 am", the time
-///    remaining, "End shift early";
-///  * over     – the glass sign "End shift" and "Next alarm in 30 min 15sec";
-///  * ringing  – the same sign, saying "Stop alarm" (the countdown fades out);
-///    stopping it turns the sign into "End shift".
-///
-/// It only appears after the UFO has landed, fades out with the Day scene, and
-/// fades away when the shift ends. It is dumb on purpose: the buttons only
-/// report taps, the home screen decides what they do.
+/// Running-shift UI around the landed UFO (Figma 36:4521, 90:777, 94:2730).
+/// Dumb: it reports taps, HomeScreen decides what they do.
 class ShiftPanel extends StatelessWidget {
   final Animation<double> scene;
   final Animation<double> intro;
 
-  /// The running shift, or null when none is.
   final ClockActive? active;
   final bool is12Hour;
 
-  /// How often the alarm repeats once the shift is over (the setting).
   final Duration alarmRepeat;
   final VoidCallback onChangeStart;
   final VoidCallback onEndEarly;
@@ -72,11 +54,8 @@ class ShiftPanel extends StatelessWidget {
     required this.onEndShift,
   });
 
-  /// Cross-fade between the running screen, the sign, and nothing.
   static const Duration switchDuration = Duration(milliseconds: 250);
 
-  /// Clear space kept between the top bar and the top of these screens, in
-  /// pixels.
   static const double topBarGap = 8;
 
   @override
@@ -85,9 +64,7 @@ class ShiftPanel extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final layout = SceneLayout(constraints.biggest);
-        // The lowest the top bar reaches: the status bar plus the bar itself
-        // (which grows with the screen's width, as the scene does). The
-        // screens follow the screen's height but never rise above this line.
+        // The panel never rises above the top bar.
         final floor =
             statusBar + AppDimensions.topBarHeight * layout.scale + topBarGap;
         return AnimatedBuilder(
@@ -110,9 +87,8 @@ class ShiftPanel extends StatelessWidget {
     );
   }
 
-  /// A screen's layout: its block sits at the same share of the screen's
-  /// height as on the reference phone ([SceneLayout.followingHeight]), so it
-  /// looks the same on every phone, and never above the top bar ([floor]).
+  /// Sits at the same share of the screen's height as on the reference phone,
+  /// never above the top bar.
   static SceneLayout _blockLayout(
     SceneLayout layout,
     double floor,
@@ -137,8 +113,8 @@ class ShiftPanel extends StatelessWidget {
         ),
       ShiftPanelMode.over || ShiftPanelMode.ringing => _SignScreen(
           key: const ValueKey('sign'),
-          // The same floor whether or not the button above the sign shows, so
-          // the sign never jumps when an alarm starts or stops.
+          // Same floor with or without the button above the sign, so the sign
+          // never jumps.
           layout: _blockLayout(layout, floor, _SignScreen.topEdge),
           ringing: mode == ShiftPanelMode.ringing,
           nextAlarm: DurationFormatter.nextAlarm(_untilNextAlarm(shift!)),
@@ -149,8 +125,7 @@ class ShiftPanel extends StatelessWidget {
     };
   }
 
-  /// The bloc's own countdown when it has one; otherwise worked out from the
-  /// clock (right after an app restart the bloc does not know it yet).
+  /// The bloc's countdown, or worked out from the clock right after a restart.
   Duration _untilNextAlarm(ClockActive shift) =>
       shift.nextAlarmIn ??
       nextAlarmAfter(
@@ -160,16 +135,14 @@ class ShiftPanel extends StatelessWidget {
       ).difference(shift.currentTime);
 }
 
-/// A text centred on a point of the Figma frame. The box around it is roomier
-/// than Figma's 222 px so that "7 hours 59 min" at 40 px never wraps.
+/// Text centred on a point of the Figma frame; the box is roomy so "7 hours 59
+/// min" never wraps.
 class _Centered extends StatelessWidget {
   final SceneLayout layout;
   final double cx;
   final double cy;
   final double width;
 
-  /// Measure [cy] from the bottom edge instead of the top (see
-  /// [SceneLayout.place]).
   final bool bottomAnchored;
   final Widget child;
 
@@ -197,7 +170,7 @@ class _Centered extends StatelessWidget {
   }
 }
 
-/// `36:4521`: the shift is running.
+/// Figma 36:4521: the shift is running.
 class _RunningScreen extends StatelessWidget {
   final SceneLayout layout;
   final ClockActive active;
@@ -214,30 +187,19 @@ class _RunningScreen extends StatelessWidget {
     required this.onEndEarly,
   });
 
-  /// How much bigger the running screen is than Figma's frame (1 = Figma's
-  /// size): the countdown is what you look at all shift, so everything on it is
-  /// large. Tune it here. The End shift / Stop alarm sign is not scaled (but
-  /// the "Change start time" button above it is the same as here).
+  /// Bigger than Figma: the countdown is what you look at all shift.
   static const double size = 1.4;
 
-  /// The horizontal middle of the screen.
   static const double _cx = 194;
 
-  // Where everything on this screen sits, in design pixels as they look on
-  // the reference phone (middles of each item; see
-  // [SceneLayout.followingHeight]). The screen is ONE BLOCK that sits at the
-  // same share of the screen's height on every phone, so it looks the same
-  // everywhere; its items keep their places relative to each other (they
-  // scale with the width). Things are placed with `bottomAnchored: true`,
-  // which applies the block's shift.
+  // Design-pixel positions on the reference phone, as one block (see
+  // docs/home-scene.md).
   static const double _changeStartY = 211.5; // "Change start time" button
   static const double _startedY = 251.4; // "Shift started at 3:17 pm"
   static const double _timerY = 328.4; // the countdown
   static const double _remainingY = 359.2; // "remaining"
   static const double _endEarlyY = 428.5; // "End shift early" button
 
-  /// The highest edge of anything on this screen (the top of "Change start
-  /// time"), in design pixels: what must not rise above the top bar.
   static const double topEdge = _changeStartY - 30.968 * size / 2;
 
   @override
@@ -260,9 +222,8 @@ class _RunningScreen extends StatelessWidget {
                 .copyWith(fontSize: s(16 * size), color: AppColors.shiftMuted),
           ),
         ),
-        // The two lines are placed on their own (Figma's line spacing for this
-        // font differs from Flutter's). The longest countdown ("7 hours 59
-        // min") is shrunk to fit the screen.
+        // Lines are placed on their own: Figma's line spacing for Iceland
+        // differs from Flutter's.
         _Centered(
           layout: layout,
           cx: _cx,
@@ -292,7 +253,6 @@ class _RunningScreen extends StatelessWidget {
         _Pill(
           layout: layout,
           asset: 'assets/buttons/end_shift_early.png',
-          // Figma's button is 108 × 31.
           center: Offset(_cx, _endEarlyY),
           size: Size(108 * size, 30.968 * size),
           label: 'End shift early',
@@ -304,9 +264,7 @@ class _RunningScreen extends StatelessWidget {
   }
 }
 
-/// The "Change start time" button, at the running screen's size, centred on
-/// the screen with its middle at design y [centerY]. It is on the running
-/// screen and, above the sign, once the shift is over (and nothing rings).
+/// On the running screen, and above the sign once the shift is over.
 Widget _changeStartPill(
   SceneLayout layout,
   double centerY,
@@ -324,20 +282,16 @@ Widget _changeStartPill(
   );
 }
 
-/// A glass button: its art is an image from `assets/buttons/` (3x, border and
-/// rounded corners included) with the label on top. The tap target is the art
-/// plus a little room, so it is always at least 48 px tall.
+/// Art from assets/buttons with the label on top; the tap target is at least 48
+/// px tall.
 class _Pill extends StatelessWidget {
   final SceneLayout layout;
   final String asset;
 
-  /// Centre and size of the art, in design pixels.
   final Offset center;
   final Size size;
   final String label;
 
-  /// Measure [center]'s y from the bottom edge instead of the top (see
-  /// [SceneLayout.place]).
   final bool bottomAnchored;
   final VoidCallback onTap;
 
@@ -351,7 +305,6 @@ class _Pill extends StatelessWidget {
     this.bottomAnchored = false,
   });
 
-  /// Extra tap room around the art, in design pixels.
   static const double _pad = 4;
 
   @override
@@ -391,8 +344,8 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// `90:777` and `94:2730`: the big glass sign. The same sign serves both: it
-/// says "Stop alarm" while an alarm rings and "End shift" once it does not.
+/// Figma 90:777, 94:2730: one sign, "Stop alarm" while ringing, "End shift"
+/// otherwise.
 class _SignScreen extends StatelessWidget {
   final SceneLayout layout;
   final bool ringing;
@@ -411,40 +364,24 @@ class _SignScreen extends StatelessWidget {
     required this.onEndShift,
   });
 
-  // Where everything on this screen sits, in design pixels as they look on
-  // the reference phone (see [SceneLayout.followingHeight]). The screen is ONE
-  // BLOCK (the button above the sign, the sign and the countdown) that sits at
-  // the same share of the screen's height on every phone, so it looks the same
-  // everywhere; the button keeps its gap to the sign. Things are placed with
-  // `bottomAnchored: true`, which applies the block's shift.
+  // Design-pixel positions on the reference phone (see docs/home-scene.md).
 
-  /// The sign: its top edge and height.
   static const double _signTop = 227.586;
   static const double _signHeight = 182.828;
 
-  /// The middle of the two "Next alarm in" lines under the sign.
   static const double _nextAlarmY = 441;
   static const double _countdownY = 476;
 
-  /// The highest edge of anything on this screen (the top of the "Change start
-  /// time" button above the sign), in design pixels: what must not rise above
-  /// the top bar.
   static const double topEdge =
       _signTop - _pillGap - 30.968 * _RunningScreen.size;
 
-  /// Space between "Change start time" and the sign below it, in design
-  /// pixels. Enough that the button reads as its own button and is never
-  /// mistaken for part of (or hidden by) the sign; not so much that it runs
-  /// into the top bar.
   static const double _pillGap = 28;
 
   @override
   Widget build(BuildContext context) {
     final s = layout.s;
     final label = ringing ? 'Stop alarm' : 'End shift';
-    // The shift can still be corrected once it is over: the same button as on
-    // the running screen, just above the "End shift" sign. Not while an alarm
-    // rings: then the only job is to stop it.
+    // Not while an alarm rings: then the only job is to stop it.
     final pillHeight = 30.968 * _RunningScreen.size;
     return Stack(
       children: [
@@ -480,10 +417,8 @@ class _SignScreen extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // The same glass art as the Start Shift card.
                   Image.asset('assets/home/sign.png', fit: BoxFit.fill),
                   Center(
-                    // Figma's text box: "Stop alarm" wraps inside it.
                     child: SizedBox(
                       width: s(187.823),
                       child: AnimatedSwitcher(
@@ -502,9 +437,7 @@ class _SignScreen extends StatelessWidget {
             ),
           ),
         ),
-        // The countdown fades out while the alarm rings and back in once it is
-        // stopped. Each line is placed on its own (Figma's line spacing for
-        // this font differs from Flutter's).
+        // Fades out while the alarm rings and back in once stopped.
         Positioned.fill(
           child: AnimatedOpacity(
             opacity: ringing ? 0 : 1,

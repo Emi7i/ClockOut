@@ -9,13 +9,8 @@ import 'orbit_paths.dart';
 import 'scene_layout.dart';
 import 'scene_timeline.dart';
 
-/// The Night bodies: two comets and the moon, each riding its own orbit with a
-/// solid line behind and a dashed line ahead. Where each one sits comes from
-/// [values]; each has a short label underneath and can be tapped to select it
-/// ([selected] gets a subtle ring, [onSelect] reports a tap).
-///
-/// They fade in together, on the Figma Paths/Moon timing, and only react to
-/// taps once they are (nearly) fully visible.
+/// The Night bodies: two comets and the moon, each riding its own orbit.
+/// Tappable once nearly fully visible.
 class NightTracks extends StatelessWidget {
   final Animation<double> scene;
   final NightTrackValues values;
@@ -32,7 +27,6 @@ class NightTracks extends StatelessWidget {
 
   static const _dir = 'assets/home/';
 
-  /// Smallest tap target, in logical pixels.
   static const double minTapTarget = 48;
 
   @override
@@ -121,14 +115,10 @@ class NightTracks extends StatelessWidget {
     );
   }
 
-  /// The orbit's heading where Figma draws its comet (design pixels).
   static double _heading(OrbitCurve curve, double fraction) =>
       pathHeadingAt(curve.toPath(1), fraction);
 }
 
-/// A body with everything around it: its art (ignoring touches), the subtle
-/// ring while selected, the label underneath and one tap target covering both.
-/// (0, 0) is the orbit point, the centre of the body (a comet's head).
 class _Marker extends StatelessWidget {
   final SceneLayout layout;
   final NightBody body;
@@ -156,9 +146,7 @@ class _Marker extends StatelessWidget {
     final label = nightBodyLabel(body);
 
     // One box that really contains the ring, the label and the tap target
-    // (Flutter only hit-tests inside a widget's own bounds). The orbit point
-    // is at ([w] / 2, [above]) inside it; the box is shifted so that point
-    // lands on the orbit.
+    // (Flutter only hit-tests inside a widget's own bounds).
     final above = ring / 2 < NightTracks.minTapTarget / 2
         ? NightTracks.minTapTarget / 2
         : ring / 2;
@@ -174,7 +162,6 @@ class _Marker extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // The art, with its own origin on the orbit point.
             Positioned(
               left: w / 2,
               top: above,
@@ -209,7 +196,6 @@ class _Marker extends StatelessWidget {
               top: labelTop,
               width: _labelWidth,
               height: _labelHeight,
-              // The tap target carries the label for screen readers.
               child: ExcludeSemantics(
                 child: IgnorePointer(
                   child: Text(
@@ -221,7 +207,6 @@ class _Marker extends StatelessWidget {
                 ),
               ),
             ),
-            // The tap target: the whole box (at least 48 px each way).
             Positioned.fill(
               child: ValueListenableBuilder<NightBody>(
                 valueListenable: selected,
@@ -245,7 +230,6 @@ class _Marker extends StatelessWidget {
   }
 }
 
-/// The moon, centred on its orbit point.
 class _Moon extends StatelessWidget {
   final SceneLayout layout;
   const _Moon({required this.layout});
@@ -266,15 +250,13 @@ class _Moon extends StatelessWidget {
   }
 }
 
-/// A comet: its head sits on the orbit point and the tail trails behind. The
-/// image was drawn for the orbit's direction at the Figma position, so it is
-/// turned about its head by how much the direction differs here ([turn]).
+/// Drawn for the orbit's direction at the Figma position, so it is turned about
+/// its head by [turn].
 class _Comet extends StatelessWidget {
   final SceneLayout layout;
   final String asset;
   final Size size;
 
-  /// Where the head's glow is inside the image, in design pixels.
   final Offset head;
   final double turn;
 
@@ -290,7 +272,6 @@ class _Comet extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = layout.scale;
     return Transform(
-      // (0, 0) is the orbit point: turn about it.
       alignment: Alignment.topLeft,
       transform: Matrix4.rotationZ(turn),
       child: Transform.translate(

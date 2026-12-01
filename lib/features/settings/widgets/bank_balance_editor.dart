@@ -3,18 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
 import '../../../core/utils/duration_formatter.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  BANK BALANCE EDITOR
-///  The inside of the "Adjust bonus balance" dialog: the balance the user WANTS
-///  (not a change to the current one), typed as a sign, hours and minutes.
-///
-///  Minutes are not limited to 59: 2 hours 90 minutes is 3 hours 30 minutes,
-///  and the preview says so. An empty field counts as 0.
-///
-///  Parameters:
-///    [current]    – the balance now; prefills the fields
-///    [onChanged]  – the wanted balance, every time it changes
-/// ─────────────────────────────────────────────────────────────
 class BankBalanceEditor extends StatefulWidget {
   final Duration current;
   final ValueChanged<Duration> onChanged;
@@ -74,7 +62,6 @@ class _BankBalanceEditorState extends State<BankBalanceEditor> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // ── What the balance will be ───────────────────────
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
@@ -92,7 +79,6 @@ class _BankBalanceEditorState extends State<BankBalanceEditor> {
         ),
         const SizedBox(height: AppDimensions.spaceMd),
 
-        // ── Bonus / overdrawn ──────────────────────────────
         Row(
           children: [
             Expanded(
@@ -114,7 +100,6 @@ class _BankBalanceEditorState extends State<BankBalanceEditor> {
         ),
         const SizedBox(height: AppDimensions.spaceSm),
 
-        // ── Hours and minutes ──────────────────────────────
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -142,7 +127,6 @@ class _BankBalanceEditorState extends State<BankBalanceEditor> {
   }
 }
 
-/// One half of the Bonus / Overdrawn switch.
 class _Segment extends StatelessWidget {
   final String label;
   final bool selected;
@@ -193,7 +177,6 @@ class _Segment extends StatelessWidget {
   }
 }
 
-/// A small label over a digits-only box (the popup's field look).
 class _NumberField extends StatelessWidget {
   final String label;
   final TextEditingController controller;

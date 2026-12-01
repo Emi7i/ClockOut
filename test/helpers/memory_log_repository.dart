@@ -20,6 +20,10 @@ class MemoryLogRepository implements LogRepository {
   Future<void> deleteLog(int id) async => logs.removeWhere((l) => l.id == id);
 
   @override
+  Future<void> deleteLogs(List<int> ids) async =>
+      logs.removeWhere((l) => ids.contains(l.id));
+
+  @override
   Future<void> updateLog(LogEntry entry) async {
     final i = logs.indexWhere((l) => l.id == entry.id);
     if (i >= 0) logs[i] = entry;

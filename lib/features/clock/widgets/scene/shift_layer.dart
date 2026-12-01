@@ -8,21 +8,9 @@ import 'scene_timeline.dart';
 import 'shift_caption.dart';
 import 'ufo_pose.dart';
 
-/// The shift UI layered over the backdrop: dashed ring, UFO with its beam, and
-/// the "Start Shift" card.
-///
-/// Three independent values drive it:
-///  * [scene]  (0 Day … 1 Night): the whole group fades out first.
-///  * [intro]  (0 … 1): the Figma 3 s "Start Shift" timeline.
-///  * [ringTurns]: endless turning of the dashed ring (decorative).
-///
-/// [ufoPose] is asked on every frame. It returns the UFO's pose while it rides
-/// the ring (computed from the persisted clock-in time, never animated) or
-/// loops out at clock-out, and null to follow the [intro] timeline instead.
-///
-/// [caption] is the text curved above the ring (see [ShiftCaption]). It only
-/// appears once the UFO has landed, and [captionHidden] (asked on every frame)
-/// hides it while the UFO laps out at clock-out.
+/// The shift UI over the backdrop: dashed ring, UFO with its beam, the "Start
+/// Shift" card. [ufoPose] is asked on every frame; null follows the [intro]
+/// timeline.
 class ShiftLayer extends StatelessWidget {
   final Animation<double> scene;
   final Animation<double> intro;
@@ -94,8 +82,7 @@ class ShiftLayer extends StatelessWidget {
     );
   }
 
-  /// The caption on the ring: after the landing, behind the UFO, and out of
-  /// the way while the UFO laps at clock-out.
+  /// Hidden while the UFO laps at clock-out.
   Widget _caption(SceneLayout l, double t) {
     final text = caption;
     final fade = ShiftTimeline.captionFade(t);
@@ -180,9 +167,9 @@ class ShiftLayer extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // Glass card art exported from Figma (border + backdrop).
+                // Glass card art exported from Figma; the label is a real
+                // widget.
                 Image.asset('assets/home/sign.png', fit: BoxFit.fill),
-                // The label is a real widget.
                 Center(
                   child: Opacity(
                     opacity: ShiftTimeline.signTextOpacity(t),

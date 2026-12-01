@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// One keyframe of a Figma timeline. [ease] shapes the segment that STARTS
-/// at this key (that is how the CSS export defines it).
+/// [ease] shapes the segment that STARTS at this key (as the CSS export defines
+/// it).
 class Keyframe {
   final double t;
   final double value;
@@ -11,8 +11,7 @@ class Keyframe {
   const Keyframe(this.t, this.value, [this.ease = Curves.linear]);
 }
 
-/// Value of [keys] at normalized time [t] (0..1). Holds the first / last
-/// value outside the range.
+/// Holds the first / last value outside the range.
 double sampleTrack(List<Keyframe> keys, double t) {
   if (t <= keys.first.t) return keys.first.value;
   if (t >= keys.last.t) return keys.last.value;
@@ -27,9 +26,9 @@ double sampleTrack(List<Keyframe> keys, double t) {
   return keys.last.value;
 }
 
-/// The Day→Night timeline of the Figma "Home – Day" frame (1.396 s).
-/// Every layer of the scene reads its state from ONE progress value
-/// (0 = Day, 1 = Night) through these tracks.
+/// The Day→Night timeline of the Figma "Home – Day" frame. Every layer
+/// reads its state from ONE progress value (0 = Day, 1 = Night) through these
+/// tracks.
 abstract final class SceneTimeline {
   static const _standard = Cubic(0.4, 0, 0.2, 1);
   static const _symmetric = Cubic(0.5, 0, 0.5, 1);
@@ -88,33 +87,28 @@ abstract final class SceneTimeline {
   static double starsOpacity(double p) => sampleTrack(_stars, p);
   static double earthOpacity(double p) => sampleTrack(_earthGlobe, p);
 
-  /// Vertical drift of the surface/clouds texture, in design pixels.
   static double earthDriftY(double p) => sampleTrack(_earthDrift, p);
   static double horizonOpacity(double p) => sampleTrack(_horizon, p);
   static double nebulaOpacity(double p) => sampleTrack(_nebula, p);
 
-  /// Orbit paths, comets and moon.
   static double orbitsOpacity(double p) => sampleTrack(_orbits, p);
 
-  /// UFO, beam, dashed ring and Start Shift card fade out first.
   static double ufoAndCardOpacity(double p) => sampleTrack(_ufoAndCard, p);
 }
 
-/// The "Start Shift" UFO timeline of the Figma UFO frame (3 s, played once,
-/// forward). Every layer reads its state from ONE intro progress value
-/// (0..1) through these tracks.
+/// The "Start Shift" UFO timeline of the Figma UFO frame, played once forward.
+/// Every layer reads its state from ONE intro progress value (0..1).
 abstract final class ShiftTimeline {
   static const _symmetric = Cubic(0.5, 0, 0.5, 1);
   static const _overshoot = Cubic(0, 0.284, 0, 1.284);
 
-  /// Final intro translation, in design pixels (also the divisor for the
-  /// "how far has it travelled" blend used on taller screens).
+  /// Also the divisor for the "how far has it travelled" blend used on taller
+  /// screens.
   static const double endTranslateY = 391.509857;
 
-  /// Intro progress at which everything has settled: the UFO has landed and
-  /// the beam and ring are fully in. The last 12.6% of the timeline is a
-  /// hold, so playing the intro in reverse starts from here, not from 1,
-  /// to avoid a dead pause before the UFO starts to move.
+  /// Intro progress at which everything has settled. The last part of the
+  /// timeline is a hold, so playing the intro in reverse starts here, to avoid
+  /// a dead pause before the UFO moves.
   static const double settledAt = 0.87453;
   static const double endRotation = -0.872665;
   static const double endScale = 0.42;
@@ -181,8 +175,8 @@ abstract final class ShiftTimeline {
     Keyframe(0.00469, 0),
     Keyframe(1, 0),
   ];
-  // Not in the Figma timeline: the caption waits for the landing, then fades
-  // in over the closing hold.
+  // Not in the Figma timeline: the caption waits for the landing, then fades in
+  // over the closing hold.
   static const _caption = [
     Keyframe(0, 0),
     Keyframe(settledAt, 0),
@@ -200,33 +194,23 @@ abstract final class ShiftTimeline {
   static double rotation(double t) => sampleTrack(_rot, t);
   static double scale(double t) => sampleTrack(_scale, t);
   static double beamOpacity(double t) => sampleTrack(_beam, t);
-  /// Fade-in of the dashed ring, 0..1 (its final opacity is
-  /// [AppConstants.ringOpacity]; apply it where the ring is drawn).
+  /// Its final opacity is [AppConstants.ringOpacity]; apply it where the ring
+  /// is drawn.
   static double ringFade(double t) => sampleTrack(_ring, t);
   static double signScaleY(double t) => sampleTrack(_signScaleY, t);
   static double signLift(double t) => sampleTrack(_signLift, t);
   static double signTextOpacity(double t) => sampleTrack(_signText, t);
 
-  /// Opacity of the caption above the ring: 0 until the UFO has landed
-  /// ([settledAt]), 1 once the intro is over.
   static double captionFade(double t) => sampleTrack(_caption, t);
 
-  /// Opacity of the running-shift panel (timer, buttons, End shift / Stop
-  /// alarm card): 0 until the UFO has landed, 1 once the intro is over.
   static double panelFade(double t) => sampleTrack(_panel, t);
 
-  /// How close to the start of the intro (0 = the UFO parked above the Start
-  /// Shift card) the card is back and the Day swipe hint may show again.
   static const double restedBelow = 0.05;
 
-  /// Opacity of the Day swipe hint's "UFO at rest" half: 1 with the UFO parked
-  /// above the Start Shift card (intro 0), gone as soon as it takes off
-  /// ([restedBelow] of the intro), and back as it settles home again.
   static double restFade(double t) => (1 - t / restedBelow).clamp(0.0, 1.0);
 
-  /// Opacity of the Day swipe hint from the intro alone: visible when the UFO
-  /// is parked at either end (above the card, or landed on the ring: the
-  /// running-shift screens), hidden while it flies in or home. (The clock-out
-  /// lap is not in the intro; `SwipeHints` hides the hint for it separately.)
+  /// Visible when the UFO is parked at either end, hidden while it flies in or
+  /// home. The clock-out lap is not in the intro; SwipeHints hides the hint for
+  /// it separately.
   static double dayHintFade(double t) => math.max(restFade(t), panelFade(t));
 }

@@ -428,5 +428,9 @@ class _MemoryLogRepository implements LogRepository {
   Future<void> deleteLog(int id) async => logs.removeWhere((l) => l.id == id);
 
   @override
+  Future<void> deleteLogs(List<int> ids) async =>
+      logs.removeWhere((l) => ids.contains(l.id));
+
+  @override
   Future<void> updateLog(LogEntry entry) async {}
 }

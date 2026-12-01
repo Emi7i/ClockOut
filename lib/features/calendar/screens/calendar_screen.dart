@@ -6,11 +6,12 @@ import '../bloc/calendar_bloc.dart';
 import '../widgets/add_log_launcher.dart';
 import '../widgets/calendar_handle.dart';
 import '../widgets/calendar_header.dart';
+import '../widgets/confirm_delete_logs_dialog.dart';
 import '../widgets/daily_agenda.dart';
 import '../widgets/month_pager.dart';
+import '../widgets/month_year_picker_dialog.dart';
+import '../widgets/undo_delete_snackbar.dart';
 
-/// Month calendar (swipe to change month, drag the handle to condense it
-/// to one week) with a scrollable agenda of logs below.
 /// Expects a [CalendarBloc] above it in the tree.
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -26,7 +27,6 @@ class _CalendarScreenState extends State<CalendarScreen>
   /// Lets the agenda's edit pens open the add/edit popup.
   final _launcher = GlobalKey<AddLogLauncherState>();
 
-  /// 1 = full month, 0 = a single week.
   late final AnimationController _expansion = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 250),
@@ -57,6 +57,50 @@ class _CalendarScreenState extends State<CalendarScreen>
     _expansion.animateTo(expand ? 1 : 0, curve: Curves.easeOut);
   }
 
+  Future<void> _pickMonth() async {
+    final bloc = context.read<CalendarBloc>();
+    final picked = await showMonthYearPicker(
+      context,
+      initial: bloc.state.visibleMonth,
+      today: bloc.state.today,
+    );
+    if (picked != null) bloc.add(CalendarMonthChanged(picked));
+  }
+
+  Future<void> _deleteLogsInRange() async {
+    final bloc = context.read<CalendarBloc>();
+    final day = bloc.state.selectedDay;
+    final range = await showDateRangePicker(
+      context: context,
+      initialDateRange: DateTimeRange(start: day, end: day),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (range == null || !mounted) return;
+
+    final logs = bloc.state.logsBetween(range.start, range.end);
+    if (logs.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('No logs in that range')));
+      return;
+    }
+
+    final confirmed = await confirmDeleteLogs(
+      context,
+      count: logs.length,
+      from: range.start,
+      to: range.end,
+    );
+    if (!confirmed || !mounted) return;
+
+    bloc.add(CalendarLogsDeleted(logs));
+    showUndoDelete(
+      messenger: ScaffoldMessenger.of(context),
+      bloc: bloc,
+      logs: logs,
+    );
+  }
+
   void _toggle() => _expansion.animateTo(_expansion.value > 0.5 ? 0 : 1);
 
   @override
@@ -71,7 +115,15 @@ class _CalendarScreenState extends State<CalendarScreen>
               children: [
                 BlocSelector<CalendarBloc, CalendarState, DateTime>(
                   selector: (s) => s.visibleMonth,
-                  builder: (_, month) => CalendarHeader(month: month),
+                  builder: (_, month) => CalendarHeader(
+                    month: month,
+                    onBack: () => Navigator.of(context).maybePop(),
+                    onTitleTap: _pickMonth,
+                    onGoToToday: () => context
+                        .read<CalendarBloc>()
+                        .add(const CalendarTodayRequested()),
+                    onDeleteLogs: _deleteLogsInRange,
+                  ),
                 ),
                 BlocSelector<CalendarBloc, CalendarState, int>(
                   selector: (s) =>

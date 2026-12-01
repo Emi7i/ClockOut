@@ -2,10 +2,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/color_utils.dart';
 
-/// The floating "+" button. Only the plus rotates (by [turns]); the frame
-/// stays put.
+/// Only the plus rotates (by [turns], in full turns); the frame stays put.
 class AddLogButton extends StatelessWidget {
-  /// Rotation of the plus, in full turns (0.625 = 180° + 45° = 225°).
   final Animation<double> turns;
   final VoidCallback onTap;
 

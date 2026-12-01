@@ -1,20 +1,15 @@
 part of 'calendar_bloc.dart';
 
 final class CalendarState {
-  /// First day of the month currently shown.
   final DateTime visibleMonth;
 
-  /// Day whose agenda is shown (date-only).
   final DateTime selectedDay;
 
-  /// Today (date-only), fixed when the bloc is created. Widgets use this
-  /// instead of reading the clock, so tests can pin the date.
+  /// Widgets use this instead of reading the clock, so tests can pin the date.
   final DateTime today;
 
-  /// The log of each date-only day. There is at most one log per day.
   final Map<DateTime, LogEntry> logByDay;
 
-  /// The balance the time bank started with (see [bankBalance]).
   final Duration startingBalance;
 
   final bool isLoading;
@@ -30,12 +25,21 @@ final class CalendarState {
 
   LogEntry? logOn(DateTime day) => logByDay[MonthGrid.dateOnly(day)];
 
-  /// Banked time: the starting balance plus every log's bonus (can be
-  /// negative).
+  /// Logs on the days from [from] to [to], both included, oldest first. Days
+  /// without a log are simply absent.
+  List<LogEntry> logsBetween(DateTime from, DateTime to) {
+    final start = MonthGrid.dateOnly(from);
+    final end = MonthGrid.dateOnly(to);
+    final days = logByDay.keys
+        .where((d) => !d.isBefore(start) && !d.isAfter(end))
+        .toList()
+      ..sort();
+    return [for (final day in days) logByDay[day]!];
+  }
+
   Duration get bankBalance =>
       startingBalance + LogEntry.bankBalance(logByDay.values);
 
-  /// Cat illustration for a day, or `null` when it has no log.
   String? catOn(DateTime day) {
     final log = logOn(day);
     return log == null ? null : CatAssets.forLog(log);

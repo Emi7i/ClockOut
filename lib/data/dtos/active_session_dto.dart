@@ -1,7 +1,3 @@
-/// ─────────────────────────────────────────────────────────────
-///  ACTIVE SESSION DTO
-///  Data Transfer Object for the ActiveSession table in SQLite.
-/// ─────────────────────────────────────────────────────────────
 class ActiveSessionDto {
   final String clockedInTime;
   final int? nextAlarmIn;

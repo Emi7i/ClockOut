@@ -1,13 +1,8 @@
-/// ─────────────────────────────────────────────────────────────
-///  DURATION FORMATTER
-///  How the running-shift screen words a length of time.
-/// ─────────────────────────────────────────────────────────────
 abstract final class DurationFormatter {
   static String _hours(int h) => h == 1 ? '1 hour' : '$h hours';
 
-  /// Time left in the shift: "1 hour 31 min", "2 hours", "31 min". Rounded UP
-  /// to the minute (it never says "0 min" while time is left); the last minute
-  /// counts seconds ("45 sec").
+  /// e.g. "1 hour 31 min", rounded up to the minute; the last minute counts
+  /// seconds.
   static String remaining(Duration d) {
     final seconds = d.inSeconds;
     if (seconds <= 0) return '0 min';
@@ -19,8 +14,7 @@ abstract final class DurationFormatter {
     return m == 0 ? _hours(h) : '${_hours(h)} $m min';
   }
 
-  /// Time to the next alarm: "30 min 15sec", "45sec"; an hour or more drops
-  /// the seconds ("1 hour 5 min").
+  /// e.g. "30 min 15sec"; an hour or more drops the seconds.
   static String nextAlarm(Duration d) {
     final total = d.inSeconds < 0 ? 0 : d.inSeconds;
     final h = total ~/ 3600;
@@ -31,10 +25,7 @@ abstract final class DurationFormatter {
     return '${s}sec';
   }
 
-  /// A time-bank balance in words: "2 hours 3 minutes", "1 hour", "45 minutes",
-  /// "1 minute", "0 minutes"; a minus sign in front (U+2212) when the bank is
-  /// overdrawn ("−1 hour 30 minutes"). The Night moon and the Settings row say
-  /// it the same way.
+  /// A time-bank balance in words, with a minus sign (U+2212) when overdrawn.
   static String balance(Duration d) {
     final total = d.abs().inMinutes;
     if (total == 0) return '0 minutes';
@@ -47,8 +38,7 @@ abstract final class DurationFormatter {
     return '${d.isNegative ? '−' : ''}${parts.join(' ')}';
   }
 
-  /// The same balance, short enough for a row's right-hand side: "2h 3m", "1h",
-  /// "45m", "0m", "−1h 30m".
+  /// The balance short enough for a row, e.g. "2h 3m".
   static String balanceShort(Duration d) {
     final total = d.abs().inMinutes;
     if (total == 0) return '0m';

@@ -9,25 +9,18 @@ final class SettingsLoading extends SettingsState {
 }
 
 final class SettingsLoaded extends SettingsState {
-  /// Currently selected accent colour.
   final Color accentColor;
 
-  /// true = 12-hour clock, false = 24-hour clock.
   final bool is12HourFormat;
 
-  /// Alarm delay increment in minutes (e.g. 15).
   final int alarmDelayMinutes;
 
-  /// Last few distinct accent colours picked, most recent first.
   final List<Color> recentColors;
 
-  /// Vacation days a year.
   final int annualVacationDays;
 
-  /// Remote days a week.
   final int remoteDaysPerWeek;
 
-  /// The theme picked in Settings.
   final AppThemeMode themeMode;
 
   const SettingsLoaded({
@@ -39,6 +32,18 @@ final class SettingsLoaded extends SettingsState {
     this.remoteDaysPerWeek = AppConstants.remoteDaysPerWeek,
     this.themeMode = AppThemeMode.dark,
   });
+
+  factory SettingsLoaded.fromSettings(UserSettings settings) {
+    return SettingsLoaded(
+      accentColor: Color(settings.accentColorHex),
+      is12HourFormat: settings.is12HourFormat,
+      alarmDelayMinutes: settings.alarmDelayMinutes,
+      recentColors: settings.recentAccentColors.map(Color.new).toList(),
+      annualVacationDays: settings.annualVacationDays,
+      remoteDaysPerWeek: settings.remoteDaysPerWeek,
+      themeMode: settings.themeMode,
+    );
+  }
 
   SettingsLoaded copyWith({
     Color? accentColor,

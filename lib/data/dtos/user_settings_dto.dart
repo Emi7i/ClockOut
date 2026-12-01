@@ -1,9 +1,5 @@
 import '../../core/constants/app_constants.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  USER SETTINGS DTO
-///  Data Transfer Object for the UserSettings table in SQLite.
-/// ─────────────────────────────────────────────────────────────
 class UserSettingsDto {
   final int? id;
   final String? accentColor;
@@ -13,7 +9,6 @@ class UserSettingsDto {
   final int annualVacationDays;
   final int remoteDaysPerWeek;
 
-  /// The saved name of the theme ("dark" / "light").
   final String themeMode;
 
   const UserSettingsDto({

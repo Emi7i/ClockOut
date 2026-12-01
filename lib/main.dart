@@ -21,44 +21,32 @@ import 'domain/use_cases/get_logs_use_case.dart';
 import 'domain/use_cases/get_starting_balance_use_case.dart';
 import 'features/clock/bloc/clock_bloc.dart';
 import 'features/clock/bloc/night_stats_cubit.dart';
-import 'features/logs/bloc/logs_bloc.dart';
 import 'features/settings/bloc/settings_bloc.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/alarm_service.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  ENTRY POINT & DEPENDENCY INJECTION
-///  Real implementations (SQLite) are now wired up.
-///  All BLoCs are created once and provided to the whole tree.
-/// ─────────────────────────────────────────────────────────────
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // ── Setup Builders ────────────────────────────────────
   _setupBuilders();
 
-  // ── Alarm Service ──────────────────────────────────────
-  // Alerts (both sound and vibration-only) are scheduled as system alarms
-  // via the `alarm` package, giving exact timing, screen wake-up and DND
-  // override on both Android and iOS.
+  // Alerts are scheduled as system alarms via the `alarm` package: exact
+  // timing, screen wake-up and DND override on Android and iOS.
   final alarmService = AlarmServiceImpl();
   await alarmService.init();
 
   await _requestAlertPermissions();
 
-  // ── Notifications ──────────────────────────────────────
   final notificationService =
       NotificationServiceImpl(alarmService: alarmService);
   await notificationService.initialize();
 
-  // ── Repositories ────────────────────────────────────────
   final dbManager = DatabaseManager();
   final activeSessionRepo = ActiveSessionRepositoryImpl(dbManager);
   final logRepo = LogRepositoryImpl(dbManager);
   final bankRepo = BankRepositoryImpl(dbManager);
   final settingsRepo = UserSettingsRepositoryImpl(dbManager);
 
-  // ── Use cases ──────────────────────────────────────────
   final clockIn = ClockInUseCase(activeSessionRepo);
   final clockOut = ClockOutUseCase(activeSessionRepo);
   final getLogs = GetLogsUseCase(logRepo);
@@ -66,8 +54,17 @@ void main() async {
   final getDayAllowances = GetDayAllowancesUseCase(settingsRepo);
   final adjustBank = AdjustBankUseCase(logRepo, bankRepo);
 
+  SettingsLoaded? initialSettings;
+  try {
+    initialSettings =
+        SettingsLoaded.fromSettings(await settingsRepo.getSettings());
+  } catch (_) {
+    // SettingsBloc falls back to loading them itself and reports the error.
+  }
+
   runApp(
     ClockApp(
+      initialSettings: initialSettings,
       clockIn: clockIn,
       clockOut: clockOut,
       getLogs: getLogs,
@@ -82,7 +79,6 @@ void main() async {
   );
 }
 
-/// Sets up the domain-layer builders with data-layer implementations.
 void _setupBuilders() {
   final dbManager = DatabaseManager();
 
@@ -91,8 +87,7 @@ void _setupBuilders() {
   UserSettingsRepository.build = () => UserSettingsRepositoryImpl(dbManager);
 }
 
-/// Requests the permissions alerts need to reliably fire: notifications
-/// (Android 13+) and exact alarm scheduling (Android 12+).
+/// Notifications (Android 13+) and exact alarms (Android 12+).
 Future<void> _requestAlertPermissions() async {
   await Permission.notification.request();
   if (Platform.isAndroid) {
@@ -111,9 +106,11 @@ class ClockApp extends StatelessWidget {
   final LogRepository logRepo;
   final UserSettingsRepository settingsRepo;
   final NotificationService notificationService;
+  final SettingsLoaded? initialSettings;
 
   const ClockApp({
     super.key,
+    this.initialSettings,
     required this.clockIn,
     required this.clockOut,
     required this.getLogs,
@@ -151,15 +148,15 @@ class ClockApp extends StatelessWidget {
           )..refresh(),
         ),
         BlocProvider(
-          create: (_) => LogsBloc(
-            getLogs: getLogs,
-            repository: logRepo,
-          )..add(const LogsStarted()),
-        ),
-        BlocProvider(
-          create: (_) => SettingsBloc(
-            settingsRepo: settingsRepo,
-          )..add(const SettingsStarted()),
+          create: (_) {
+            final bloc = SettingsBloc(
+              settingsRepo: settingsRepo,
+              logRepo: logRepo,
+              initial: initialSettings,
+            );
+            if (initialSettings == null) bloc.add(const SettingsStarted());
+            return bloc;
+          },
         ),
       ],
       child: BlocBuilder<SettingsBloc, SettingsState>(
@@ -169,7 +166,7 @@ class ClockApp extends StatelessWidget {
               : AppColors.accent;
 
           return MaterialApp(
-            title: 'Work Clock',
+            title: 'Clock Out',
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
               scaffoldBackgroundColor: AppColors.background,

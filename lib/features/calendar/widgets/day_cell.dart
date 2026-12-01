@@ -4,20 +4,16 @@ import '../../../core/constants/constants.dart';
 import '../cat_assets.dart';
 import 'bank_ring.dart';
 
-/// One day in the month grid.
-///
-/// The cat slot is an [Expanded] child, so the space above the number is
-/// always reserved — whether or not the day has a cat to show.
+/// The cat slot is an [Expanded], so the space above the number is always
+/// reserved.
 class DayCell extends StatelessWidget {
   final DateTime day;
   final bool isInVisibleMonth;
   final bool isToday;
   final bool isSelected;
 
-  /// Cat asset for the day; `null` when there are no logs (no cat shown).
   final String? catAsset;
 
-  /// The day is a vacation paid from the time bank (purple ring on the cat).
   final bool usedBank;
   final VoidCallback onTap;
 

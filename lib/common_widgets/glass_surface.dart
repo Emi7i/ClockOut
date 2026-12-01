@@ -3,19 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/constants.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  GLASS SURFACE
-///  The smoked glass of the home scene's top bar (Figma "Liquid glass"):
-///  a dark gradient with a bright rim, shadows outside and inside, an inner
-///  bevel, a shine along the top and, when it is lit, a light along the bottom.
-///
-///  Whatever glows takes the user's accent colour (the "lit" look), so the
-///  buttons follow the colour picked in Settings.
-///
-///  Everything is in Figma design pixels and drawn at [GlassSurface.scale].
-/// ─────────────────────────────────────────────────────────────
-
-/// A shadow in design pixels (CSS "blur radius", not a sigma).
+/// CSS blur radius, not a sigma.
 class GlassShadow {
   final double dx;
   final double dy;
@@ -24,6 +12,7 @@ class GlassShadow {
 
   const GlassShadow(this.dx, this.dy, this.blur, this.color);
 
+  // Compared by value so a rebuild with the same colours does not repaint.
   @override
   bool operator ==(Object other) =>
       other is GlassShadow &&
@@ -36,22 +25,15 @@ class GlassShadow {
   int get hashCode => Object.hash(dx, dy, blur, color);
 }
 
-/// How one piece of glass looks.
 class GlassLook {
-  /// The vertical gradient of the glass and where its colours sit.
   final List<Color> fill;
   final List<double> stops;
 
-  /// The bright line around it.
   final Color rim;
 
-  /// Shadows around the glass (never seen through it) and inside its edge.
   final List<GlassShadow> shadows;
   final List<GlassShadow> insetShadows;
 
-  /// The thin bevel inside the rim, the shine along the top (its brightest
-  /// colour, fading out to both sides) and the light along the bottom edge.
-  /// Any of them may be left out.
   final Color? bevel;
   final Color? shine;
   final Color? edgeLight;
@@ -67,12 +49,9 @@ class GlassLook {
     this.edgeLight,
   });
 
-  /// The pale rim of the glass: the accent, washed out almost to white
-  /// (Figma's `#DEF9FF` is its cyan washed out by 84 %).
   static Color rimOf(Color accent) =>
       Color.lerp(Colors.white, accent, 0.16)!.withValues(alpha: 0.9);
 
-  /// The bottom of the glass, which takes a little of the accent.
   static Color _bottomOf(Color accent, double alpha) =>
       Color.lerp(AppColors.glassLower, accent, 0.16)!.withValues(alpha: alpha);
 
@@ -81,7 +60,6 @@ class GlassLook {
         GlassShadow(0, 1, 2, rim.withValues(alpha: 0.22)),
       ];
 
-  // Compared by value, so a rebuild with the same colours does not repaint.
   @override
   bool operator ==(Object other) =>
       other is GlassLook &&
@@ -106,7 +84,6 @@ class GlassLook {
         edgeLight,
       );
 
-  /// A button that is on: lit glass, glowing in [accent].
   factory GlassLook.lit(Color accent) {
     final rim = rimOf(accent);
     return GlassLook(
@@ -129,7 +106,6 @@ class GlassLook {
     );
   }
 
-  /// A button that is off: graphite glass, nothing glows.
   factory GlassLook.unlit() {
     final rim = AppColors.graphiteEdge.withValues(alpha: 0.9);
     return GlassLook(
@@ -144,13 +120,11 @@ class GlassLook {
         GlassShadow(0, 4, 6, AppColors.graphiteShadow.withValues(alpha: 0.55)),
       ],
       insetShadows: _insets(rim),
-      // Figma dims the bevel to 50 % and the shine to 40 % here.
       bevel: AppColors.graphiteBevel.withValues(alpha: 0.15),
       shine: AppColors.graphiteShine.withValues(alpha: 0.24),
     );
   }
 
-  /// The clock: the same glass, see-through (26 %), with a faint accent glow.
   factory GlassLook.clock(Color accent) {
     final rim = rimOf(accent);
     return GlassLook(
@@ -171,8 +145,6 @@ class GlassLook {
   }
 }
 
-/// A rounded piece of glass of [designSize] (Figma px) drawn at [scale], with
-/// [child] on top.
 class GlassSurface extends StatelessWidget {
   final GlassLook look;
   final Size designSize;
@@ -187,7 +159,6 @@ class GlassSurface extends StatelessWidget {
     this.child,
   });
 
-  /// Corner radius of every glass piece, and the width of its rim.
   static const double radius = 13;
   static const double rimWidth = 1;
 
@@ -213,8 +184,6 @@ class _GlassPainter extends CustomPainter {
     final rrect = RRect.fromRectAndRadius(box, Radius.circular(GlassSurface.radius * s));
     final inner = rrect.deflate(GlassSurface.rimWidth * s);
 
-    // Shadows around the glass: never drawn behind it, so a see-through glass
-    // does not darken.
     final outside = Path.combine(
       PathOperation.difference,
       Path()..addRect(box.inflate(60 * s)),
@@ -222,6 +191,7 @@ class _GlassPainter extends CustomPainter {
     );
     canvas.save();
     canvas.clipPath(outside);
+    // Never drawn behind the glass, so a see-through glass does not darken.
     for (final sh in look.shadows) {
       canvas.drawRRect(
         rrect.shift(Offset(sh.dx * s, sh.dy * s)),
@@ -232,7 +202,6 @@ class _GlassPainter extends CustomPainter {
     }
     canvas.restore();
 
-    // The glass.
     canvas.drawRRect(
       rrect,
       Paint()
@@ -244,7 +213,6 @@ class _GlassPainter extends CustomPainter {
         ).createShader(box),
     );
 
-    // Shadows inside its edge.
     canvas.save();
     canvas.clipRRect(inner);
     for (final sh in look.insetShadows) {
@@ -262,7 +230,6 @@ class _GlassPainter extends CustomPainter {
     }
     canvas.restore();
 
-    // The inner bevel, the shine along the top and the light along the bottom.
     if (look.bevel != null) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -308,7 +275,6 @@ class _GlassPainter extends CustomPainter {
       );
     }
 
-    // The rim.
     canvas.drawRRect(
       rrect.deflate(GlassSurface.rimWidth * s / 2),
       Paint()

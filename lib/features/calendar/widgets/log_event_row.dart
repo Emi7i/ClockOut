@@ -6,7 +6,6 @@ import '../../../domain/entities/log_entry.dart';
 import '../cat_assets.dart';
 import 'bank_ring.dart';
 
-/// A single log in the agenda: cat avatar, bonus/late summary, clock times.
 class LogEventRow extends StatelessWidget {
   final LogEntry log;
   final VoidCallback? onEdit;

@@ -2,27 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
 import 'settings_row.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  SETTINGS DROPDOWN ROW
-///  A [SettingsRow] card whose right-hand side is a dropdown: the current
-///  choice and a small arrow. Tapping the card, or the choice itself, opens a
-///  menu under it listing every option; picking one calls [onChanged] (the menu
-///  never changes anything by itself, the caller shows the new value).
-///
-///  The menu is the same dark card as the Settings dialogs (accent hairline),
-///  with the current choice in the accent colour.
-///
-///  Sizes are the mock's design px; [scale] is the screen's width over
-///  [AppDimensions.settingsDesignWidth], as for [SettingsRow].
-/// ─────────────────────────────────────────────────────────────
 class SettingsDropdownRow<T> extends StatefulWidget {
   final IconData icon;
   final String label;
 
-  /// The current choice. It should be one of [options].
   final T value;
 
-  /// The choices, in the order the menu lists them, with the name each shows.
   final Map<T, String> options;
 
   final ValueChanged<T> onChanged;
@@ -45,7 +30,7 @@ class SettingsDropdownRow<T> extends StatefulWidget {
 }
 
 class _SettingsDropdownRowState<T> extends State<SettingsDropdownRow<T>> {
-  // Lets a tap anywhere on the card open the same menu as a tap on the choice.
+  // A tap anywhere on the card opens the same menu as a tap on the choice.
   final _menu = GlobalKey<PopupMenuButtonState<T>>();
 
   @override

@@ -317,34 +317,97 @@ void main() {
       },
     );
 
+    // A verify only counts once, so both arguments are captured together and
+    // told apart by type.
+    ({List<DateTime> dates, List<int> ids}) scheduledRepeats() {
+      final captured = verify(() => mockNotificationService.scheduleRepeatNotification(
+            scheduledDate:  captureAny(named: 'scheduledDate'),
+            delayMinutes:   any(named: 'delayMinutes'),
+            alarmEnabled:   any(named: 'alarmEnabled'),
+            notificationId: captureAny(named: 'notificationId'),
+          )).captured;
+      return (
+        dates: captured.whereType<DateTime>().toList(),
+        ids: captured.whereType<int>().toList(),
+      );
+    }
+
+    ClockBloc buildBloc(ActiveSession session) {
+      when(() => mockRepository.getActiveSession()).thenAnswer((_) async => session);
+      return ClockBloc(
+        clockIn: mockClockIn,
+        clockOut: mockClockOut,
+        repository: mockRepository,
+        settingsRepository: mockSettingsRepository,
+        notificationService: mockNotificationService,
+      );
+    }
+
     blocTest<ClockBloc, ClockState>(
-      'schedules the next repeat under a different id than the one that fired',
-      build: () {
-        when(() => mockRepository.getActiveSession()).thenAnswer((_) async => tPastSession);
-        return ClockBloc(
-          clockIn: mockClockIn,
-          clockOut: mockClockOut,
-          repository: mockRepository,
-          settingsRepository: mockSettingsRepository,
-          notificationService: mockNotificationService,
-        );
-      },
+      'a fired alert schedules the next repeats ahead, in different slots than the shift-end alert',
+      build: () => buildBloc(tPastSession),
       seed: () => ClockActive(
         currentTime: DateTime.now(),
         clockedInAt: tPastSession.clockedInAt,
         remaining: Duration.zero,
         alarmEnabled: true,
       ),
-      act: (bloc) => bloc.add(const AlertFired(2)),
+      act: (bloc) => bloc.add(const AlertFired(NotificationService.shiftAlarmId)),
       verify: (_) {
-        final captured = verify(() => mockNotificationService.scheduleRepeatNotification(
-              scheduledDate:  any(named: 'scheduledDate'),
-              delayMinutes:   any(named: 'delayMinutes'),
-              alarmEnabled:   any(named: 'alarmEnabled'),
-              notificationId: captureAny(named: 'notificationId'),
-            )).captured;
-        expect(captured.single, isIn(NotificationService.repeatPoolId));
-        expect(captured.single, isNot(2));
+        final ids = scheduledRepeats().ids;
+        expect(ids, hasLength(greaterThan(1)));
+        expect(ids.toSet(), hasLength(ids.length));
+        expect(ids, everyElement(isIn(NotificationService.repeatPoolId)));
+      },
+    );
+
+    blocTest<ClockBloc, ClockState>(
+      'each repeat keeps its own time and slot, whenever it is scheduled',
+      build: () => buildBloc(ActiveSession(
+        // 95 minutes into the overtime with a 30 minute delay: the next
+        // repeat is the 4th, at 120 minutes.
+        clockedInAt: DateTime.now()
+            .subtract(AppConstants.shiftDuration + const Duration(minutes: 95)),
+        alarmEnabled: true,
+      )),
+      act: (bloc) => bloc.add(const ClockStarted()),
+      verify: (_) {
+        final (:ids, :dates) = scheduledRepeats();
+        expect(ids.first, NotificationService.repeatPoolId[3]);
+        for (var i = 1; i < dates.length; i++) {
+          expect(dates[i].difference(dates[i - 1]), const Duration(minutes: 30));
+        }
+        expect(dates.first.isAfter(DateTime.now()), isTrue);
+      },
+    );
+
+    blocTest<ClockBloc, ClockState>(
+      'opening the app after an alert rang and was dismissed while it was closed schedules the next repeats',
+      build: () => buildBloc(tPastSession),
+      act: (bloc) => bloc.add(const ClockStarted()),
+      expect: () => [
+        isA<ClockActive>()
+            .having((s) => s.isRinging, 'isRinging', false)
+            .having((s) => s.nextAlarmIn, 'nextAlarmIn', isNotNull),
+      ],
+      verify: (_) {
+        expect(scheduledRepeats().ids, isNotEmpty);
+      },
+    );
+
+    blocTest<ClockBloc, ClockState>(
+      'opening the app twice schedules the same slots, not new ones',
+      build: () => buildBloc(tPastSession),
+      act: (bloc) async {
+        bloc.add(const ClockStarted());
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        bloc.add(const ClockStarted());
+      },
+      wait: const Duration(milliseconds: 100),
+      verify: (_) {
+        final ids = scheduledRepeats().ids;
+        final half = ids.length ~/ 2;
+        expect(ids.sublist(0, half), ids.sublist(half));
       },
     );
 
