@@ -25,6 +25,7 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
         super(_initialState(today ?? DateTime.now())) {
     on<CalendarStarted>(_onStarted);
     on<CalendarMonthChanged>(_onMonthChanged);
+    on<CalendarTodayRequested>(_onTodayRequested);
     on<CalendarDaySelected>(_onDaySelected);
     on<CalendarLogsAdded>(_onLogsAdded);
     on<CalendarLogUpdated>(_onLogUpdated);
@@ -53,6 +54,16 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
   ) {
     emit(state.copyWith(
       visibleMonth: DateTime(event.month.year, event.month.month),
+    ));
+  }
+
+  void _onTodayRequested(
+    CalendarTodayRequested _,
+    Emitter<CalendarState> emit,
+  ) {
+    emit(state.copyWith(
+      visibleMonth: DateTime(state.today.year, state.today.month),
+      selectedDay: state.today,
     ));
   }
 

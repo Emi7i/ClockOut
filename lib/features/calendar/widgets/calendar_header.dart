@@ -8,6 +8,7 @@ class CalendarHeader extends StatelessWidget {
   final DateTime month;
   final VoidCallback onBack;
   final VoidCallback? onTitleTap;
+  final VoidCallback? onGoToToday;
   final VoidCallback? onDeleteLogs;
 
   const CalendarHeader({
@@ -15,13 +16,31 @@ class CalendarHeader extends StatelessWidget {
     required this.month,
     required this.onBack,
     this.onTitleTap,
+    this.onGoToToday,
     this.onDeleteLogs,
   });
 
   static const double height = 56;
   static const titleKey = ValueKey('calendar-title');
   static const moreKey = ValueKey('calendar-more');
+  static const goToTodayKey = ValueKey('calendar-go-to-today');
   static const deleteLogsKey = ValueKey('calendar-delete-logs');
+
+  PopupMenuItem<VoidCallback> _menuItem(
+    BuildContext context,
+    Key key,
+    String label,
+    VoidCallback action,
+  ) =>
+      PopupMenuItem(
+        key: key,
+        value: action,
+        child: Text(
+          label,
+          style: AppTextStyles.popupButton
+              .copyWith(color: AppPalette.of(context).text),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -68,19 +87,15 @@ class CalendarHeader extends StatelessWidget {
             right: 3,
             child: PopupMenuButton<VoidCallback>(
               key: moreKey,
-              enabled: onDeleteLogs != null,
+              enabled: onGoToToday != null || onDeleteLogs != null,
               color: AppPalette.of(context).card,
               onSelected: (action) => action(),
               itemBuilder: (_) => [
-                PopupMenuItem(
-                  key: deleteLogsKey,
-                  value: onDeleteLogs,
-                  child: Text(
-                    'Delete logs…',
-                    style: AppTextStyles.popupButton
-                        .copyWith(color: AppPalette.of(context).text),
-                  ),
-                ),
+                if (onGoToToday != null)
+                  _menuItem(context, goToTodayKey, 'Go to today', onGoToToday!),
+                if (onDeleteLogs != null)
+                  _menuItem(
+                      context, deleteLogsKey, 'Delete logs…', onDeleteLogs!),
               ],
               icon: SvgPicture.asset(
                 'assets/icons/more_options.svg',

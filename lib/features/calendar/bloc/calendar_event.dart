@@ -13,6 +13,11 @@ final class CalendarMonthChanged extends CalendarEvent {
   const CalendarMonthChanged(this.month);
 }
 
+/// Shows today's month and selects today.
+final class CalendarTodayRequested extends CalendarEvent {
+  const CalendarTodayRequested();
+}
+
 final class CalendarDaySelected extends CalendarEvent {
   final DateTime day;
   const CalendarDaySelected(this.day);

@@ -10,7 +10,10 @@
   `CalendarMonthChanged`; `MonthPager` follows the bloc's `visibleMonth` and
   jumps there, and the agenda restarts at today or the 1st like a swipe. The
   selected day is unchanged. Range 2000–2100.
-- **Delete logs in a range:** the header's three-dots menu has "Delete logs…".
+- **Go to today:** the header's three-dots menu has "Go to today". It shows
+  today's month and selects today (`CalendarTodayRequested`), and the agenda
+  scrolls to today's section.
+- **Delete logs in a range:** the same menu has "Delete logs…".
   It opens the date range picker (starting on the selected day); only days that
   have a log count. No logs in the range → a snackbar, nothing else. Otherwise
   a confirmation says how many logs will go, and Delete removes them in one

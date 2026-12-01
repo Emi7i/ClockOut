@@ -624,6 +624,49 @@ void main() {
     expect(find.text('Tuesday, Nov 3'), findsOneWidget);
   });
 
+  group('go to today', () {
+    CalendarBloc bloc(WidgetTester tester) =>
+        tester.element(find.byType(CalendarScreen)).read<CalendarBloc>();
+
+    testWidgets('the menu brings the calendar back to today from afar',
+        (tester) async {
+      await pumpScreen(tester);
+      bloc(tester).add(CalendarMonthChanged(DateTime(2027, 3)));
+      bloc(tester).add(CalendarDaySelected(DateTime(2027, 3, 9)));
+      await tester.pumpAndSettle();
+      expect(bloc(tester).state.visibleMonth, DateTime(2027, 3));
+
+      await tester.tap(find.byKey(CalendarHeader.moreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(CalendarHeader.goToTodayKey));
+      await tester.pumpAndSettle();
+
+      expect(bloc(tester).state.visibleMonth, DateTime(2026, 11));
+      expect(bloc(tester).state.selectedDay, DateTime(2026, 11, 23));
+      final today = find.byWidgetPredicate(
+        (w) =>
+            w is DayCell &&
+            MonthGrid.isSameDay(w.day, DateTime(2026, 11, 23)) &&
+            w.isSelected,
+      );
+      expect(today, findsOneWidget);
+    });
+
+    testWidgets('it also reselects today within the same month',
+        (tester) async {
+      await pumpScreen(tester);
+      bloc(tester).add(CalendarDaySelected(DateTime(2026, 11, 4)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(CalendarHeader.moreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(CalendarHeader.goToTodayKey));
+      await tester.pumpAndSettle();
+
+      expect(bloc(tester).state.selectedDay, DateTime(2026, 11, 23));
+    });
+  });
+
   group('delete logs in a range', () {
     LogEntry logOn(int day, int id) => LogEntry(
           id: id,

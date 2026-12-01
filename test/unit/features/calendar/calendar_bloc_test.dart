@@ -97,6 +97,20 @@ void main() {
   );
 
   blocTest<CalendarBloc, CalendarState>(
+    'asking for today shows its month and selects it',
+    build: build,
+    act: (bloc) {
+      bloc.add(CalendarMonthChanged(DateTime(2028, 2)));
+      bloc.add(CalendarDaySelected(DateTime(2028, 2, 9)));
+      bloc.add(const CalendarTodayRequested());
+    },
+    verify: (bloc) {
+      expect(bloc.state.visibleMonth, DateTime(2026, 11));
+      expect(bloc.state.selectedDay, DateTime(2026, 11, 23));
+    },
+  );
+
+  blocTest<CalendarBloc, CalendarState>(
     'day selection strips the time',
     build: build,
     act: (bloc) => bloc.add(CalendarDaySelected(DateTime(2026, 11, 25, 14))),

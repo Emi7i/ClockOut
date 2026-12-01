@@ -119,6 +119,9 @@ class _CalendarScreenState extends State<CalendarScreen>
                     month: month,
                     onBack: () => Navigator.of(context).maybePop(),
                     onTitleTap: _pickMonth,
+                    onGoToToday: () => context
+                        .read<CalendarBloc>()
+                        .add(const CalendarTodayRequested()),
                     onDeleteLogs: _deleteLogsInRange,
                   ),
                 ),
