@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:clock_app/app_shell.dart';
@@ -15,12 +14,12 @@ import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
 import 'package:clock_app/features/clock/screens/home_screen.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
 import 'package:clock_app/features/settings/screens/settings_screen.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/test_fonts.dart';
 import '../helpers/memory_bank_repository.dart';
 import '../helpers/memory_log_repository.dart';
 
@@ -57,22 +56,7 @@ void main() {
     Duration bankStart = Duration.zero,
     AppThemeMode themeMode = AppThemeMode.dark,
   }) async {
-    await tester.runAsync(() async {
-      final dir = Platform.environment['FLUTTER_ROOT'] ?? '';
-      final roboto = FontLoader('Roboto');
-      for (final f in ['regular', 'medium', 'bold']) {
-        final file =
-            File('$dir/bin/cache/artifacts/material_fonts/roboto-$f.ttf');
-        if (!file.existsSync()) return;
-        roboto.addFont(
-            Future.value(ByteData.sublistView(file.readAsBytesSync())));
-      }
-      await roboto.load();
-      final iceland = FontLoader('Iceland')
-        ..addFont(Future.value(ByteData.sublistView(
-            File('assets/fonts/Iceland-Regular.ttf').readAsBytesSync())));
-      await iceland.load();
-    });
+    await tester.runAsync(loadTestFonts);
     tester.view.physicalSize = const Size(388 * 2, 764 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);

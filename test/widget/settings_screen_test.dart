@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:clock_app/core/constants/app_constants.dart';
@@ -10,11 +9,11 @@ import 'package:clock_app/features/settings/widgets/day_count_editor.dart';
 import 'package:clock_app/features/settings/widgets/delete_logs_button.dart';
 import 'package:clock_app/features/settings/widgets/settings_dialog.dart';
 import 'package:clock_app/features/settings/widgets/settings_row.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import '../helpers/test_fonts.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -48,22 +47,7 @@ void main() {
     Duration? bank = const Duration(hours: 2, minutes: 3),
   }) async {
     // Real fonts: the placeholder font is wide and fakes overflow errors.
-    await tester.runAsync(() async {
-      final dir = Platform.environment['FLUTTER_ROOT'] ?? '';
-      final roboto = FontLoader('Roboto');
-      for (final f in ['regular', 'medium', 'bold']) {
-        final file =
-            File('$dir/bin/cache/artifacts/material_fonts/roboto-$f.ttf');
-        if (!file.existsSync()) return;
-        roboto.addFont(
-            Future.value(ByteData.sublistView(file.readAsBytesSync())));
-      }
-      await roboto.load();
-      final iceland = FontLoader('Iceland')
-        ..addFont(Future.value(ByteData.sublistView(
-            File('assets/fonts/Iceland-Regular.ttf').readAsBytesSync())));
-      await iceland.load();
-    });
+    await tester.runAsync(loadTestFonts);
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
