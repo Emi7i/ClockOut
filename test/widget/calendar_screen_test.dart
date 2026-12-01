@@ -611,10 +611,19 @@ void main() {
         );
 
     // Logs on the 3rd and 5th only: the 4th is a day without a log.
+    // A small stand-in store, so reloading after a delete or undo is real.
+    late List<LogEntry> stored;
+
     setUp(() {
-      when(() => getLogs())
-          .thenAnswer((_) async => [logOn(3, 31), logOn(5, 35), logOn(20, 40)]);
-      when(() => repository.deleteLogs(any())).thenAnswer((_) async {});
+      stored = [logOn(3, 31), logOn(5, 35), logOn(20, 40)];
+      when(() => getLogs()).thenAnswer((_) async => List.of(stored));
+      when(() => repository.deleteLogs(any())).thenAnswer((inv) async {
+        final ids = inv.positionalArguments.single as List<int>;
+        stored.removeWhere((l) => ids.contains(l.id));
+      });
+      when(() => repository.addLog(any())).thenAnswer((inv) async {
+        stored.add(inv.positionalArguments.single as LogEntry);
+      });
     });
 
     Future<void> openRangePicker(WidgetTester tester) async {
@@ -651,6 +660,55 @@ void main() {
 
       verify(() => repository.deleteLogs([31, 35])).called(1);
       expect(find.byType(ConfirmDeleteLogsDialog), findsNothing);
+    });
+
+    testWidgets('undo puts the deleted logs back with their ids',
+        (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+      await tester.tap(find.byKey(ConfirmDeleteLogsDialog.confirmKey));
+      await tester.pumpAndSettle();
+      expect(stored.map((l) => l.id), [40]);
+
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+
+      final restored = verify(() => repository.addLog(captureAny()))
+          .captured
+          .cast<LogEntry>();
+      expect(restored.map((l) => l.id), [31, 35]);
+      expect(stored.map((l) => l.id), unorderedEquals([31, 35, 40]));
+    });
+
+    testWidgets('a day logged after the delete keeps its new log on undo',
+        (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+      await tester.tap(find.byKey(ConfirmDeleteLogsDialog.confirmKey));
+      await tester.pumpAndSettle();
+
+      // The user logs the 3rd again before pressing Undo.
+      tester
+          .element(find.byType(CalendarScreen))
+          .read<CalendarBloc>()
+          .add(CalendarLogsAdded([logOn(3, 99)]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+
+      expect(stored.map((l) => l.id), unorderedEquals([99, 35, 40]));
+    });
+
+    testWidgets('cancelling shows no undo', (tester) async {
+      await pumpScreen(tester);
+      await openRangePicker(tester);
+      await pickRange(tester, 3, 5);
+      await tester.tap(find.byKey(ConfirmDeleteLogsDialog.cancelKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBarAction), findsNothing);
     });
 
     testWidgets('the confirmation counts only days that have a log',

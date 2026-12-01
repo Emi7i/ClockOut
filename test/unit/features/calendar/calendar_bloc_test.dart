@@ -265,6 +265,67 @@ void main() {
     },
   );
 
+  blocTest<CalendarBloc, CalendarState>(
+    'restoring puts the logs back with their ids and reloads once',
+    setUp: () {
+      when(() => repository.addLog(any())).thenAnswer((_) async {});
+      when(() => getLogs()).thenAnswer((_) async => []);
+    },
+    build: build,
+    act: (bloc) => bloc.add(CalendarLogsRestored([
+      log(DateTime(2026, 11, 20, 7), 30, id: 3),
+      log(DateTime(2026, 11, 21, 7), 0, id: 4),
+    ])),
+    verify: (bloc) {
+      final saved =
+          verify(() => repository.addLog(captureAny())).captured.cast<LogEntry>();
+      expect(saved.map((l) => l.id), [3, 4]);
+      expect(saved.first.bonusTime, const Duration(minutes: 30));
+      verify(() => getLogs()).called(1);
+      // Restoring is not a selection change.
+      expect(bloc.state.selectedDay, DateTime(2026, 11, 23));
+    },
+  );
+
+  blocTest<CalendarBloc, CalendarState>(
+    'restoring skips a day that has a log again (one log per day)',
+    setUp: () => when(() => getLogs()).thenAnswer((_) async => [
+          log(DateTime(2026, 11, 20, 9), 0, id: 9),
+        ]),
+    build: build,
+    act: (bloc) async {
+      bloc.add(const CalendarStarted());
+      await bloc.stream.firstWhere((s) => !s.isLoading);
+      when(() => repository.addLog(any())).thenAnswer((_) async {});
+      bloc.add(CalendarLogsRestored([
+        log(DateTime(2026, 11, 20, 7), 0, id: 3), // taken since the delete
+        log(DateTime(2026, 11, 21, 7), 0, id: 4),
+      ]));
+    },
+    verify: (_) {
+      final saved =
+          verify(() => repository.addLog(captureAny())).captured.cast<LogEntry>();
+      expect(saved.map((l) => l.id), [4]);
+    },
+  );
+
+  blocTest<CalendarBloc, CalendarState>(
+    'restoring when every day is taken changes nothing',
+    setUp: () => when(() => getLogs()).thenAnswer((_) async => [
+          log(DateTime(2026, 11, 20, 9), 0, id: 9),
+        ]),
+    build: build,
+    act: (bloc) async {
+      bloc.add(const CalendarStarted());
+      await bloc.stream.firstWhere((s) => !s.isLoading);
+      bloc.add(CalendarLogsRestored([log(DateTime(2026, 11, 20, 7), 0, id: 3)]));
+    },
+    verify: (_) {
+      verifyNever(() => repository.addLog(any()));
+      verify(() => getLogs()).called(1); // only the initial load
+    },
+  );
+
   group('logs between two days', () {
     Future<CalendarState> loaded(CalendarBloc bloc) async {
       bloc.add(const CalendarStarted());

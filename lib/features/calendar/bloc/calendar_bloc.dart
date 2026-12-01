@@ -30,6 +30,7 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
     on<CalendarLogUpdated>(_onLogUpdated);
     on<CalendarLogDeleted>(_onLogDeleted);
     on<CalendarLogsDeleted>(_onLogsDeleted);
+    on<CalendarLogsRestored>(_onLogsRestored);
   }
 
   static CalendarState _initialState(DateTime now) => CalendarState(
@@ -124,6 +125,16 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
     ];
     if (ids.isEmpty) return;
     await _repository.deleteLogs(ids);
+    await _reload(emit);
+  }
+
+  /// Days that got a new log since the delete keep it (one log per day).
+  Future<void> _onLogsRestored(
+    CalendarLogsRestored event,
+    Emitter<CalendarState> emit,
+  ) async {
+    final restored = await _addToFreeDays(event.entries);
+    if (restored.isEmpty) return;
     await _reload(emit);
   }
 

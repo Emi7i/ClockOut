@@ -90,7 +90,22 @@ class _CalendarScreenState extends State<CalendarScreen>
       from: range.start,
       to: range.end,
     );
-    if (confirmed) bloc.add(CalendarLogsDeleted(logs));
+    if (!confirmed || !mounted) return;
+
+    bloc.add(CalendarLogsDeleted(logs));
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(
+        duration: const Duration(seconds: 6),
+        content: Text(logs.length == 1 ? 'Log deleted' : '${logs.length} logs deleted'),
+        action: SnackBarAction(
+          label: 'Undo',
+          // The calendar may have been left by the time Undo is tapped.
+          onPressed: () {
+            if (!bloc.isClosed) bloc.add(CalendarLogsRestored(logs));
+          },
+        ),
+      ));
   }
 
   void _toggle() => _expansion.animateTo(_expansion.value > 0.5 ? 0 : 1);

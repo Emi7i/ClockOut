@@ -13,9 +13,11 @@
 - **Delete logs in a range:** the header's three-dots menu has "Delete logs…".
   It opens the date range picker (starting on the selected day); only days that
   have a log count. No logs in the range → a snackbar, nothing else. Otherwise
-  a confirmation says how many logs will go and that it can't be undone, and
-  Delete removes them in one transaction (`LogRepository.deleteLogs`,
-  `CalendarLogsDeleted`) and reloads once.
+  a confirmation says how many logs will go, and Delete removes them in one
+  transaction (`LogRepository.deleteLogs`, `CalendarLogsDeleted`) and reloads
+  once. A snackbar then offers **Undo** for a few seconds: `CalendarLogsRestored`
+  re-inserts the same entries with their old ids, except days that got a new
+  log in the meantime (one log per day). Undo is gone once the snackbar is.
 - Each day cell always reserves room for a cat above the number.
 - The agenda below the grid lists **every day of the visible month**, with
   "No event" on empty days. Tapping a date scrolls to it; swiping months
@@ -42,6 +44,5 @@
 
 ## Gaps
 
-- Deleting a range can't be undone yet.
 - Tapping a grayed-out day from an adjacent month selects it but can't scroll
   the agenda to it (it isn't in the shown month).

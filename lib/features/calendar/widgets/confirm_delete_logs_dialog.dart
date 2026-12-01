@@ -58,11 +58,6 @@ class ConfirmDeleteLogsDialog extends StatelessWidget {
               '${DateFormatter.slashDate(to)}',
               style: AppTextStyles.popupButton.copyWith(color: palette.textSoft),
             ),
-            const SizedBox(height: 4),
-            Text(
-              'This can\'t be undone.',
-              style: AppTextStyles.popupButton.copyWith(color: palette.detail),
-            ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,

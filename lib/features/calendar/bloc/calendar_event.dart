@@ -41,3 +41,9 @@ final class CalendarLogsDeleted extends CalendarEvent {
   final List<LogEntry> entries;
   const CalendarLogsDeleted(this.entries);
 }
+
+/// Puts back logs removed by [CalendarLogsDeleted], with their old ids.
+final class CalendarLogsRestored extends CalendarEvent {
+  final List<LogEntry> entries;
+  const CalendarLogsRestored(this.entries);
+}
