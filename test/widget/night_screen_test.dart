@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:clock_app/core/constants/constants.dart';
@@ -16,13 +15,12 @@ import 'package:clock_app/features/clock/widgets/scene/night_readout.dart';
 import 'package:clock_app/features/clock/widgets/scene/night_track_values.dart';
 import 'package:clock_app/features/clock/widgets/scene/night_tracks.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/test_fonts.dart';
 import '../helpers/memory_bank_repository.dart';
 import '../helpers/memory_settings_repository.dart';
 
@@ -32,24 +30,7 @@ class _MockClockBloc extends MockBloc<ClockEvent, ClockState>
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
 
-Future<void> _loadFonts(WidgetTester tester) async {
-  await tester.runAsync(() async {
-    final dir = Platform.environment['FLUTTER_ROOT'] ?? '';
-    final roboto = FontLoader('Roboto');
-    for (final f in ['regular', 'medium', 'bold']) {
-      final file =
-          File('$dir/bin/cache/artifacts/material_fonts/roboto-$f.ttf');
-      if (!file.existsSync()) return;
-      roboto.addFont(
-          Future.value(ByteData.sublistView(file.readAsBytesSync())));
-    }
-    await roboto.load();
-    final iceland = FontLoader('Iceland')
-      ..addFont(Future.value(ByteData.sublistView(
-          File('assets/fonts/Iceland-Regular.ttf').readAsBytesSync())));
-    await iceland.load();
-  });
-}
+Future<void> _loadFonts(WidgetTester tester) => tester.runAsync(loadTestFonts);
 
 NightTrackValues stats({
   Duration bank = const Duration(hours: 11),

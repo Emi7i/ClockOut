@@ -1,0 +1,51 @@
+name: Analyze and test
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+  # Lets release.yml run these checks first and only continue if they pass.
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to check out; empty uses the event's default.
+        type: string
+        default: ''
+
+# A newer push to the same branch or PR makes the older run pointless.
+concurrency:
+  group: analyze-and-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze-and-test:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      # Install the latest stable Flutter so we can catch deprecation warnings.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test

@@ -11,9 +11,11 @@ flutter analyze          # must stay clean
 flutter test             # unit, widget, integration and architecture tests
 ```
 
-Widget tests load real fonts (Roboto from the Flutter SDK cache, Iceland from
+Widget tests load real fonts with `loadTestFonts()` in
+`test/helpers/test_fonts.dart` (Roboto from `test/fonts`, Iceland from
 `assets/fonts`). Without that, flutter_test's wide placeholder font causes
-false RenderFlex overflow errors.
+false RenderFlex overflow errors. The fonts live in the repo on purpose: the
+Flutter SDK's font folder is not found the same way on every OS (this broke CI).
 
 ## Architecture
 

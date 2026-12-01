@@ -1,5 +1,3 @@
-import 'dart:io';
-import 'package:flutter/services.dart';
 import 'package:clock_app/domain/entities/log_entry.dart';
 import 'package:clock_app/domain/repositories/log_repository.dart';
 import 'package:clock_app/domain/use_cases/get_logs_use_case.dart';
@@ -23,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/test_fonts.dart';
 import '../helpers/memory_bank_repository.dart';
 
 class _MockGetLogs extends Mock implements GetLogsUseCase {}
@@ -64,28 +63,9 @@ void main() {
         ]);
   });
 
-  Future<void> loadRoboto() async {
-    // Real font metrics (flutter_test defaults to a wide placeholder font).
-    final dir = Platform.environment['FLUTTER_ROOT'] ?? '';
-    final loader = FontLoader('Roboto');
-    for (final f in ['regular', 'medium', 'bold']) {
-      final file = File('$dir/bin/cache/artifacts/material_fonts/roboto-$f.ttf');
-      if (!file.existsSync()) return;
-      loader.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
-    }
-    await loader.load();
-
-    // The month/year title uses the bundled Iceland font.
-    final iceland = FontLoader('Iceland')
-      ..addFont(Future.value(ByteData.sublistView(
-        File('assets/fonts/Iceland-Regular.ttf').readAsBytesSync(),
-      )));
-    await iceland.load();
-  }
-
   Future<void> pumpScreen(WidgetTester tester,
       {Widget home = const CalendarScreen()}) async {
-    await tester.runAsync(loadRoboto);
+    await tester.runAsync(loadTestFonts);
     tester.view.physicalSize = const Size(369 * 3, 755 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
