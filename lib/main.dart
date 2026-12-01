@@ -21,7 +21,6 @@ import 'domain/use_cases/get_logs_use_case.dart';
 import 'domain/use_cases/get_starting_balance_use_case.dart';
 import 'features/clock/bloc/clock_bloc.dart';
 import 'features/clock/bloc/night_stats_cubit.dart';
-import 'features/logs/bloc/logs_bloc.dart';
 import 'features/settings/bloc/settings_bloc.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/alarm_service.dart';
@@ -149,15 +148,10 @@ class ClockApp extends StatelessWidget {
           )..refresh(),
         ),
         BlocProvider(
-          create: (_) => LogsBloc(
-            getLogs: getLogs,
-            repository: logRepo,
-          )..add(const LogsStarted()),
-        ),
-        BlocProvider(
           create: (_) {
             final bloc = SettingsBloc(
               settingsRepo: settingsRepo,
+              logRepo: logRepo,
               initial: initialSettings,
             );
             if (initialSettings == null) bloc.add(const SettingsStarted());

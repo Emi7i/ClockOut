@@ -5,15 +5,19 @@ import 'package:mocktail/mocktail.dart';
 import 'package:clock_app/core/constants/app_constants.dart';
 import 'package:clock_app/domain/entities/app_theme_mode.dart';
 import 'package:clock_app/domain/entities/user_settings.dart';
+import 'package:clock_app/domain/repositories/log_repository.dart';
 import 'package:clock_app/domain/repositories/user_settings_repository.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
 
 class MockUserSettingsRepository extends Mock implements UserSettingsRepository {}
 
+class MockLogRepository extends Mock implements LogRepository {}
+
 class UserSettingsFake extends Fake implements UserSettings {}
 
 void main() {
   late MockUserSettingsRepository mockSettingsRepo;
+  late MockLogRepository mockLogRepo;
 
   setUpAll(() {
     registerFallbackValue(UserSettingsFake());
@@ -21,6 +25,7 @@ void main() {
 
   setUp(() {
     mockSettingsRepo = MockUserSettingsRepository();
+    mockLogRepo = MockLogRepository();
   });
 
   group('SettingsBloc', () {
@@ -31,11 +36,29 @@ void main() {
     );
 
     blocTest<SettingsBloc, SettingsState>(
+      'deleting all logs empties the log store and leaves settings alone',
+      build: () {
+        when(() => mockLogRepo.deleteAllLogs()).thenAnswer((_) async {});
+        return SettingsBloc(
+          settingsRepo: mockSettingsRepo,
+          logRepo: mockLogRepo,
+        );
+      },
+      act: (bloc) => bloc.add(const AllLogsDeleteRequested()),
+      expect: () => const <SettingsState>[],
+      verify: (_) {
+        verify(() => mockLogRepo.deleteAllLogs()).called(1);
+        verifyNever(() => mockSettingsRepo.updateSettings(any()));
+      },
+    );
+
+    blocTest<SettingsBloc, SettingsState>(
       'emits [SettingsLoaded] when SettingsStarted succeeds',
       build: () {
         when(() => mockSettingsRepo.getSettings()).thenAnswer((_) async => tSettings);
         return SettingsBloc(
           settingsRepo: mockSettingsRepo,
+          logRepo: mockLogRepo,
         );
       },
       act: (bloc) => bloc.add(const SettingsStarted()),
@@ -47,6 +70,7 @@ void main() {
     test('starts already loaded when given initial settings', () {
       final bloc = SettingsBloc(
         settingsRepo: mockSettingsRepo,
+          logRepo: mockLogRepo,
         initial: SettingsLoaded.fromSettings(tSettings),
       );
       addTearDown(bloc.close);
@@ -65,6 +89,7 @@ void main() {
         when(() => mockSettingsRepo.updateSettings(any())).thenAnswer((_) async => {});
         return SettingsBloc(
           settingsRepo: mockSettingsRepo,
+          logRepo: mockLogRepo,
         );
       },
       seed: () => SettingsLoaded(
@@ -87,6 +112,7 @@ void main() {
         when(() => mockSettingsRepo.updateSettings(any())).thenAnswer((_) async => {});
         return SettingsBloc(
           settingsRepo: mockSettingsRepo,
+          logRepo: mockLogRepo,
         );
       },
       seed: () => const SettingsLoaded(
@@ -111,6 +137,7 @@ void main() {
         when(() => mockSettingsRepo.updateSettings(any())).thenAnswer((_) async => {});
         return SettingsBloc(
           settingsRepo: mockSettingsRepo,
+          logRepo: mockLogRepo,
         );
       },
       seed: () => const SettingsLoaded(
@@ -161,7 +188,7 @@ void main() {
     SettingsBloc buildSaving() {
       when(() => mockSettingsRepo.updateSettings(any()))
           .thenAnswer((_) async {});
-      return SettingsBloc(settingsRepo: mockSettingsRepo);
+      return SettingsBloc(settingsRepo: mockSettingsRepo, logRepo: mockLogRepo);
     }
 
     blocTest<SettingsBloc, SettingsState>(
@@ -175,7 +202,7 @@ void main() {
               annualVacationDays: 28,
               remoteDaysPerWeek: 2,
             ));
-        return SettingsBloc(settingsRepo: mockSettingsRepo);
+        return SettingsBloc(settingsRepo: mockSettingsRepo, logRepo: mockLogRepo);
       },
       act: (bloc) => bloc.add(const SettingsStarted()),
       expect: () => [
@@ -278,7 +305,7 @@ void main() {
               alarmDelayMinutes: 30,
               themeMode: AppThemeMode.light,
             ));
-        return SettingsBloc(settingsRepo: mockSettingsRepo);
+        return SettingsBloc(settingsRepo: mockSettingsRepo, logRepo: mockLogRepo);
       },
       act: (bloc) => bloc.add(const SettingsStarted()),
       expect: () => [

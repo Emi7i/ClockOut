@@ -38,7 +38,7 @@ every bloc tick. Not carried across shifts.
 ## Top bar (`common_widgets/glass_top_bar.dart`, `GlassTopBar`)
 
 Four pieces of smoked glass: Settings, the clock (in the user's 12/24h
-format), the **Alarm button** and the Calendar. Logs still uses `AppTopBar`.
+format), the **Alarm button** and the Calendar.
 
 - **Everything blue in Figma is the user's accent colour**
   (`Theme.of(context).colorScheme.primary`): icons, their glow, the clock

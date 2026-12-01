@@ -32,6 +32,11 @@ final class RemoteDaysChanged extends SettingsEvent {
   const RemoteDaysChanged(this.days);
 }
 
+/// Wipes every log; the starting balance stays.
+final class AllLogsDeleteRequested extends SettingsEvent {
+  const AllLogsDeleteRequested();
+}
+
 final class ThemeModeChanged extends SettingsEvent {
   final AppThemeMode mode;
   const ThemeModeChanged(this.mode);

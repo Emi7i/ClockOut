@@ -122,9 +122,3 @@ Alarm sound and notifications are decoupled:
 - `ClockOutResult`: the ended session and whether it was `saved`.
 - `UserSettings`: accent color, clock format (12/24h), `alarmDelayMinutes`,
   `annualVacationDays`, `remoteDaysPerWeek`, `themeMode` (`AppThemeMode`).
-
-## Known gaps
-
-- Hours totals: `LogsBloc` sums hours from clock times, so a remote day counts
-  as its 8h but a vacation day counts as 0h. Undecided whether vacation should
-  count toward weekly/monthly totals.

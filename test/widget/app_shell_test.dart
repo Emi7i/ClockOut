@@ -13,7 +13,6 @@ import 'package:clock_app/features/calendar/screens/calendar_screen.dart';
 import 'package:clock_app/features/clock/bloc/clock_bloc.dart';
 import 'package:clock_app/features/clock/bloc/night_stats_cubit.dart';
 import 'package:clock_app/features/clock/screens/home_screen.dart';
-import 'package:clock_app/features/logs/bloc/logs_bloc.dart';
 import 'package:clock_app/features/settings/bloc/settings_bloc.dart';
 import 'package:clock_app/features/settings/screens/settings_screen.dart';
 import 'package:flutter/services.dart';
@@ -30,9 +29,6 @@ class _MockClockBloc extends MockBloc<ClockEvent, ClockState>
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
-
-class _MockLogsBloc extends MockBloc<LogsEvent, LogsState>
-    implements LogsBloc {}
 
 class _MockNightStats extends MockCubit<NightStatsState>
     implements NightStatsCubit {}
@@ -83,7 +79,6 @@ void main() {
 
     clockBloc = _MockClockBloc();
     final settingsBloc = _MockSettingsBloc();
-    final logsBloc = _MockLogsBloc();
     nightStats = _MockNightStats();
     final getLogs = _MockGetLogs();
     // The bank is real (in memory), so Settings can really change it.
@@ -98,7 +93,6 @@ void main() {
       is12HourFormat: true,
       alarmDelayMinutes: 15,
     ).copyWith(themeMode: themeMode));
-    when(() => logsBloc.state).thenReturn(const LogsLoading());
     when(() => nightStats.state).thenReturn(NightStatsState());
     when(() => nightStats.refresh()).thenAnswer((_) async {});
     when(() => getLogs()).thenAnswer((_) async => []);
@@ -113,7 +107,6 @@ void main() {
         RepositoryProvider<LogRepository>.value(value: _MockLogRepository()),
         BlocProvider<ClockBloc>.value(value: clockBloc),
         BlocProvider<SettingsBloc>.value(value: settingsBloc),
-        BlocProvider<LogsBloc>.value(value: logsBloc),
         BlocProvider<NightStatsCubit>.value(value: nightStats),
       ],
       child: const MaterialApp(home: AppShell()),

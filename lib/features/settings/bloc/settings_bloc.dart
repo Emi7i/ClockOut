@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../domain/entities/app_theme_mode.dart';
 import '../../../domain/entities/user_settings.dart';
+import '../../../domain/repositories/log_repository.dart';
 import '../../../domain/repositories/user_settings_repository.dart';
 
 part 'settings_event.dart';
@@ -12,13 +13,16 @@ const int _maxRecentColors = 5;
 
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final UserSettingsRepository _settingsRepo;
+  final LogRepository _logRepo;
 
   /// [initial] is read in main() so the first frame already has the saved
   /// accent instead of flashing the default.
   SettingsBloc({
     required UserSettingsRepository settingsRepo,
+    required LogRepository logRepo,
     SettingsLoaded? initial,
   })  : _settingsRepo = settingsRepo,
+        _logRepo = logRepo,
         super(initial ?? const SettingsLoading()) {
     on<SettingsStarted>(_onStarted);
     on<AccentColorChanged>(_onAccentColorChanged);
@@ -27,7 +31,13 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<VacationDaysChanged>(_onVacationDaysChanged);
     on<RemoteDaysChanged>(_onRemoteDaysChanged);
     on<ThemeModeChanged>(_onThemeModeChanged);
+    on<AllLogsDeleteRequested>(_onAllLogsDeleteRequested);
   }
+
+  Future<void> _onAllLogsDeleteRequested(
+    AllLogsDeleteRequested _,
+    Emitter<SettingsState> emit,
+  ) => _logRepo.deleteAllLogs();
 
   Future<void> _onStarted(
       SettingsStarted _, Emitter<SettingsState> emit) async {

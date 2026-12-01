@@ -31,8 +31,9 @@ tests after moving imports around.
 
 - Features must not import data, other features' blocs, or repositories from
   `screens/` / `widgets/` (blocs may use repositories).
-- `lib/app_shell.dart` owns navigation: tab 0 Clock, tab 1 Logs, Settings as an
-  overlay, Calendar as a pushed route (calendar icon in `AppTopBar`).
+- `lib/app_shell.dart` owns navigation: the Clock home scene, Settings as an
+  overlay, Calendar as a pushed route (calendar icon in the top bar). There is
+  no Logs screen: logs are viewed and edited in the Calendar.
 - DI happens in `lib/main.dart`; `GetLogsUseCase` and `LogRepository` are
   provided through `RepositoryProvider`.
 - UI uses `package:material_ui/material_ui.dart`, not `material.dart`.
@@ -93,15 +94,10 @@ static late ActiveSessionRepository Function() build;
 ## Design
 
 The Calendar and Settings screens follow the Figma redesign; the Clock tab is
-the animated Day/Night home scene; Logs still uses the old layout until it is
-redone. Cats and icons are SVG (`flutter_svg`). Everything the user's accent
+the animated Day/Night home scene. Cats and icons are SVG (`flutter_svg`). Everything the user's accent
 colour drives is `Theme.of(context).colorScheme.primary`. Frames and tuning
 points: `docs/figma-map.md`.
 
-## TODO / known gaps
+## Known gaps
 
-- **Logs** screen: bring to the new Figma style; add the new nav bar
-  (`AppNavBar` is used by Logs only).
-- **Unused:** `AlarmToggle` in `common_widgets` and `AlarmRingingScreen` can
-  go.
-- More in `docs/business-rules.md` and `docs/calendar.md`.
+See `docs/calendar.md`.

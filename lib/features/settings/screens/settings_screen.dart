@@ -7,7 +7,6 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../common_widgets/common_widgets.dart';
 import '../../../core/constants/constants.dart';
 import '../../../domain/entities/app_theme_mode.dart';
-import '../../logs/bloc/logs_bloc.dart';
 import '../bloc/bank_balance_cubit.dart';
 import '../bloc/settings_bloc.dart';
 import '../widgets/bank_balance_editor.dart';
@@ -190,8 +189,8 @@ class SettingsScreen extends StatelessWidget {
                               DeleteLogsButton(
                                 scale: s,
                                 onConfirmed: () => context
-                                    .read<LogsBloc>()
-                                    .add(const LogsDeleteAllRequested()),
+                                    .read<SettingsBloc>()
+                                    .add(const AllLogsDeleteRequested()),
                               ),
                             ]),
                           ],
