@@ -111,3 +111,11 @@ More in [`CLAUDE.md`](CLAUDE.md) and [`docs/`](docs/):
 Merging a pull request titled `Release vX.Y.Z` into `main` builds the signed
 app and publishes a GitHub Release with the PR description as notes
 ([`release.yml`](.github/workflows/release.yml)).
+
+## License
+
+- **Code:** [PolyForm Noncommercial 1.0.0](LICENSE). You can read, run and modify it for
+  noncommercial use. Selling it or using it commercially requires my permission.
+- **Artwork** (cats, icons, branding, home scene): [CC BY-NC 4.0](assets/LICENSE), with credit and
+  noncommercial use only.
+- Fonts and audio under `assets/` are not covered by the artwork license.
