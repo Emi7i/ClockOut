@@ -62,13 +62,13 @@ For people who want a fun styled app and don't want to rely on company systems.
 | One log per day | Starting a shift on a day that already has a log asks before replacing it. |
 | Time bank | Starting balance + the bonus of every log. Deleting a log gives its time back. |
 
-|Cat icon | Day types | Descripton| Bank hours change |
-|--|--|--|--|
-|![worker_cat.svg](assets/cats/worker_cat.svg)| Normal | A shift of exactly 8 hours| No change |
-|![remote_work_cat.svg](assets/cats/remote_work_cat.svg)| Remote | Added trough the calendar, 8 hours| No change|
-|![bonus_time_cat.svg](assets/cats/bonus_time_cat.svg)| Bonus | When user stays at least 30 more minutes| Adds balance in steps of 30mins|
-|![early_leave_cat.svg](assets/cats/early_leave_cat.svg)| Leave early | When user leaves before the 8 hours mark| Subtracts that amount form bank|
-|![vacation_cat.svg](assets/cats/vacation_cat.svg)| Vacation | A free day | If the user selects "use time from bank", subtracts 8 hours from the balance|
+|Cat icon |Night cat icon| Day types | Descripton| Bank hours change |
+|:-:|:-:|--|--|--|
+|![worker_cat.svg](assets/cats/worker_cat.svg)|![worker_cat_dark.svg](assets/cats/worker_cat_dark.svg)| Normal | A shift of exactly 8 hours| No change |
+|![remote_work_cat.svg](assets/cats/remote_work_cat.svg)|![remote_work_cat_dark.svg](assets/cats/remote_work_cat_dark.svg)| Remote | Added trough the calendar, 8 hours| No change|
+|![bonus_time_cat.svg](assets/cats/bonus_time_cat.svg)|![bonus_time_cat_dark.svg](assets/cats/bonus_time_cat_dark.svg)| Bonus | When user stays at least 30 more minutes| Adds balance in steps of 30mins|
+|![early_leave_cat.svg](assets/cats/early_leave_cat.svg)|![early_leave_cat_dark.svg](assets/cats/early_leave_cat_dark.svg)| Leave early | When user leaves before the 8 hours mark| Subtracts that amount form bank|
+|![vacation_cat.svg](assets/cats/vacation_cat.svg)|![vacation_cat_dark.svg](assets/cats/vacation_cat_dark.svg)| Vacation | A free day | If the user selects "use time from bank", subtracts 8 hours from the balance|
 
 The full version, with the reasons, is in [`docs/business-rules.md`](docs/business-rules.md).
 
