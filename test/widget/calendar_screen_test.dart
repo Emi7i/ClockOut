@@ -1,3 +1,4 @@
+import 'package:clock_app/common_widgets/common_widgets.dart';
 import 'package:clock_app/domain/entities/log_entry.dart';
 import 'package:clock_app/domain/repositories/log_repository.dart';
 import 'package:clock_app/domain/use_cases/get_logs_use_case.dart';
@@ -10,6 +11,7 @@ import 'package:clock_app/features/calendar/widgets/calendar_handle.dart';
 import 'package:clock_app/features/calendar/widgets/calendar_header.dart';
 import 'package:clock_app/features/calendar/widgets/confirm_delete_logs_dialog.dart';
 import 'package:clock_app/features/calendar/widgets/day_cell.dart';
+import 'package:clock_app/features/calendar/widgets/end_of_month.dart';
 import 'package:clock_app/features/calendar/widgets/month_year_picker_dialog.dart';
 import 'package:clock_app/features/calendar/widgets/log_editor_popup.dart';
 import 'package:clock_app/features/calendar/widgets/log_type_slider.dart';
@@ -602,6 +604,67 @@ void main() {
     expect(offset(), lessThan(before));
     // The Nov 3 header is now visible in the agenda.
     expect(find.text('Tuesday, Nov 3'), findsOneWidget);
+  });
+
+  group('end of month', () {
+    Future<void> scrollAgendaToEnd(WidgetTester tester) async {
+      await tester.drag(
+          find.byType(SingleChildScrollView), const Offset(0, -20000));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the last day\'s edit pen is clear of the Add button',
+        (tester) async {
+      await pumpScreen(tester);
+      await scrollAgendaToEnd(tester);
+
+      final lastPen = tester.getRect(find.byType(IconButton).last);
+      final addButton = tester.getRect(find.byType(AddLogButton));
+      expect(lastPen.overlaps(addButton), isFalse);
+    });
+
+    testWidgets('the end-of-month art closes the list, below the last day',
+        (tester) async {
+      await pumpScreen(tester);
+      await scrollAgendaToEnd(tester);
+
+      final lastPen = tester.getRect(find.byType(IconButton).last);
+      final art = tester.getRect(find.byType(Image));
+      final addButton = tester.getRect(find.byType(AddLogButton));
+      expect(find.byType(EndOfMonth), findsOneWidget);
+      expect(art.top, greaterThan(lastPen.bottom));
+      expect(art.center.dx, closeTo(369 / 2, 1));
+      expect(art.overlaps(addButton), isFalse);
+    });
+
+    testWidgets('scrolling stops at the card, with nothing beneath it',
+        (tester) async {
+      await pumpScreen(tester);
+      await scrollAgendaToEnd(tester);
+
+      final card = tester.getRect(find.byType(EndOfMonth));
+      final agenda = tester.getRect(find.byType(SingleChildScrollView));
+      expect(card.bottom, closeTo(agenda.bottom, 0.5));
+    });
+
+    String artFor(WidgetTester tester) =>
+        (tester.widget<Image>(find.descendant(
+          of: find.byType(EndOfMonth),
+          matching: find.byType(Image),
+        )).image as AssetImage)
+            .assetName;
+
+    testWidgets('dark theme uses the light-ink art, light theme the dark ink',
+        (tester) async {
+      await pumpScreen(tester);
+      await scrollAgendaToEnd(tester);
+      expect(artFor(tester), 'assets/ui/end_of_month_dark.png');
+
+      await pumpScreen(tester,
+          home: const ScreenTheme(light: true, child: CalendarScreen()));
+      await scrollAgendaToEnd(tester);
+      expect(artFor(tester), 'assets/ui/end_of_month.png');
+    });
   });
 
   group('go to today', () {

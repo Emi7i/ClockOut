@@ -65,19 +65,19 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   static const AppPalette light = AppPalette(
     isLight: true,
-    screen: Color(0xFFFFFFFF),
-    header: Color(0xFFF0F0F0),
-    row: Color(0xFFF7F7F7),
-    card: Color(0xFFF3F3F3),
-    field: Color(0xFFE4E4E4),
-    cancel: Color(0xFFDCDCDC),
-    border: Color(0xFFD6D6D6),
-    text: Color(0xFF000000),
-    textSoft: Color(0xFF111111),
-    detail: Color(0xFF555555),
-    muted: Color(0xFF777777),
-    section: Color(0xFF555555),
-    sectionLine: Color(0xFF000000),
+    screen: Color(0xFFF8F6F1),
+    header: Color(0xFFECE8DF),
+    row: Color(0xFFF1EEE6),
+    card: Color(0xFFEFEBE3),
+    field: Color(0xFFE4DFD4),
+    cancel: Color(0xFFDAD4C8),
+    border: Color(0xFFD8D2C5),
+    text: Color(0xFF1E1C18),
+    textSoft: Color(0xFF2A2722),
+    detail: Color(0xFF5F594F),
+    muted: Color(0xFF7D766B),
+    section: Color(0xFF6B655A),
+    sectionLine: Color(0xFF1E1C18),
   );
 
   static AppPalette of(BuildContext context) =>

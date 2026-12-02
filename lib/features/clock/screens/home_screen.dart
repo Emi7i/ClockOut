@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,6 +41,17 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
+  /// The scene runs under both bars, so both are see-through; the sky is
+  /// dark, hence the light icons.
+  static const _systemBars = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.light,
+    systemNavigationBarContrastEnforced: false,
+  );
+
   /// Linear: the easing lives in the per-layer tracks.
   late final AnimationController _progress = AnimationController(
     vsync: this,
@@ -162,7 +174,8 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _askToReplace(LogEntry existing) async {
     final settings = context.read<SettingsBloc>().state;
-    final is12Hour = settings is SettingsLoaded ? settings.is12HourFormat : true;
+    final is12Hour =
+        settings is SettingsLoaded ? settings.is12HourFormat : true;
     final bloc = context.read<ClockBloc>();
 
     final replace = await showDialog<bool>(
@@ -202,7 +215,8 @@ class _HomeScreenState extends State<HomeScreen>
     final state = bloc.state;
     if (state is! ClockActive) return;
     final settings = context.read<SettingsBloc>().state;
-    final is12Hour = settings is SettingsLoaded ? settings.is12HourFormat : true;
+    final is12Hour =
+        settings is SettingsLoaded ? settings.is12HourFormat : true;
 
     final picked = await showTimePicker(
       context: context,
@@ -221,8 +235,8 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _confirmEndEarly() async {
     final state = context.read<ClockBloc>().state;
     if (state is! ClockActive) return;
-    final tooShort =
-        DateTime.now().difference(state.clockedInAt) < AppConstants.clockOutGracePeriod;
+    final tooShort = DateTime.now().difference(state.clockedInAt) <
+        AppConstants.clockOutGracePeriod;
 
     final end = await showDialog<bool>(
       context: context,
@@ -257,7 +271,8 @@ class _HomeScreenState extends State<HomeScreen>
     context.read<ClockBloc>().add(const ClockOutRequested());
   }
 
-  void _stopAlarm() => context.read<ClockBloc>().add(const AlarmStopRequested());
+  void _stopAlarm() =>
+      context.read<ClockBloc>().add(const AlarmStopRequested());
 
   void _showTooShortToast() {
     ScaffoldMessenger.of(context)
@@ -320,79 +335,82 @@ class _HomeScreenState extends State<HomeScreen>
           _intro.forward();
         }
       },
-      child: Scaffold(
-        backgroundColor: AppColors.skyTop,
-        body: SceneSwipe(
-          controller: _progress,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: SceneBackdrop(
-                  progress: _progress,
-                  tracks: stats,
-                  selected: _selected,
-                  onSelect: (body) => _selected.value = body,
-                ),
-              ),
-              Positioned.fill(
-                child: ShiftLayer(
-                  scene: _progress,
-                  intro: _intro,
-                  ringTurns: _ring,
-                  ufoPose: _ufoPose,
-                  onStartShift: _startShift,
-                  caption: _caption,
-                  captionHidden: () => _loopFromAngle != null,
-                ),
-              ),
-              Positioned.fill(
-                child: BlocBuilder<ClockBloc, ClockState>(
-                  builder: (context, state) => ShiftPanel(
-                    scene: _progress,
-                    intro: _intro,
-                    active: state is ClockActive ? state : null,
-                    is12Hour: is12Hour,
-                    alarmRepeat: Duration(
-                      minutes: settings is SettingsLoaded
-                          ? settings.alarmDelayMinutes
-                          : 30,
-                    ),
-                    onChangeStart: _changeStartTime,
-                    onEndEarly: _confirmEndEarly,
-                    onStopAlarm: _stopAlarm,
-                    onEndShift: _endShift,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: _systemBars,
+        child: Scaffold(
+          backgroundColor: AppColors.skyTop,
+          body: SceneSwipe(
+            controller: _progress,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: SceneBackdrop(
+                    progress: _progress,
+                    tracks: stats,
+                    selected: _selected,
+                    onSelect: (body) => _selected.value = body,
                   ),
                 ),
-              ),
-              Positioned.fill(
-                child: SwipeHints(
-                  scene: _progress,
-                  intro: _intro,
-                  lap: _loop,
-                  ufoLapping: () => _loopFromAngle != null,
-                  onGo: (target) => playScene(_progress, target),
+                Positioned.fill(
+                  child: ShiftLayer(
+                    scene: _progress,
+                    intro: _intro,
+                    ringTurns: _ring,
+                    ufoPose: _ufoPose,
+                    onStartShift: _startShift,
+                    caption: _caption,
+                    captionHidden: () => _loopFromAngle != null,
+                  ),
                 ),
-              ),
-              Positioned.fill(
-                child: NightReadout(
-                  scene: _progress,
-                  values: stats,
-                  selected: _selected,
-                ),
-              ),
-              SafeArea(
-                child: Column(
-                  children: [
-                    LiveClockTopBar(
+                Positioned.fill(
+                  child: BlocBuilder<ClockBloc, ClockState>(
+                    builder: (context, state) => ShiftPanel(
+                      scene: _progress,
+                      intro: _intro,
+                      active: state is ClockActive ? state : null,
                       is12Hour: is12Hour,
-                      onSettingsTap: widget.onSettingsTap,
-                      onCalendarTap: widget.onCalendarTap,
+                      alarmRepeat: Duration(
+                        minutes: settings is SettingsLoaded
+                            ? settings.alarmDelayMinutes
+                            : 30,
+                      ),
+                      onChangeStart: _changeStartTime,
+                      onEndEarly: _confirmEndEarly,
+                      onStopAlarm: _stopAlarm,
+                      onEndShift: _endShift,
                     ),
-                    const Spacer(),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                Positioned.fill(
+                  child: SwipeHints(
+                    scene: _progress,
+                    intro: _intro,
+                    lap: _loop,
+                    ufoLapping: () => _loopFromAngle != null,
+                    onGo: (target) => playScene(_progress, target),
+                  ),
+                ),
+                Positioned.fill(
+                  child: NightReadout(
+                    scene: _progress,
+                    values: stats,
+                    selected: _selected,
+                  ),
+                ),
+                SafeArea(
+                  child: Column(
+                    children: [
+                      LiveClockTopBar(
+                        is12Hour: is12Hour,
+                        onSettingsTap: widget.onSettingsTap,
+                        onCalendarTap: widget.onCalendarTap,
+                      ),
+                      const Spacer(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

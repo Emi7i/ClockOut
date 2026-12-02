@@ -34,7 +34,8 @@ take a `scale`).
   unknown reads as dark) in `UserSettings.themeMode`, event `ThemeModeChanged`,
   column `UserSettings.theme_mode` (schema v5). **Light applies to the Calendar
   and Settings only**: `AppShell._Themed` wraps them in `ScreenTheme`, which
-  provides a light Material theme plus `AppPalette.light`. Those screens read
+  provides a light Material theme (with dark text, so stock widgets such as the
+  date pickers are readable) plus `AppPalette.light`. Those screens read
   colours with `AppPalette.of(context)`; the calendar uses the light cat art
   (`CatAssets.themed`).
 - **Alarm sound** is the **same setting as the home scene's Alarm button**,

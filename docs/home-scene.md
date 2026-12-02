@@ -35,6 +35,14 @@ order seeded by the clock-in time (all ten before any repeat, so none repeats
 inside an 8h shift; same text after a restart). `HomeScreen` re-reads it on
 every bloc tick. Not carried across shifts.
 
+## System bars
+
+The scene fills the whole screen and has **no safe area** of its own (only the
+top bar sits inside one). The status and navigation bars are transparent with
+light icons (`HomeScreen._systemBars`), and `main()` turns on edge-to-edge so
+that also holds on Android 14 and older. Calendar and Settings keep a
+`SafeArea`.
+
 ## Top bar (`common_widgets/glass_top_bar.dart`, `GlassTopBar`)
 
 Four pieces of smoked glass: Settings, the clock (in the user's 12/24h

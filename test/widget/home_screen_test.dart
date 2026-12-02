@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -105,6 +106,24 @@ void main() {
   testWidgets('idle: the Start Shift card is shown', (t) async {
     await pumpHome(t);
     expect(startShift, findsOneWidget);
+  });
+
+  testWidgets('the system bars are transparent over the scene', (t) async {
+    await pumpHome(t);
+
+    final bars = t
+        .widgetList<AnnotatedRegion<SystemUiOverlayStyle>>(
+          find.descendant(
+            of: find.byType(HomeScreen),
+            matching: find.byWidgetPredicate(
+                (w) => w is AnnotatedRegion<SystemUiOverlayStyle>),
+          ),
+        )
+        .single
+        .value;
+    expect(bars.systemNavigationBarColor, Colors.transparent);
+    expect(bars.systemNavigationBarContrastEnforced, isFalse);
+    expect(bars.statusBarColor, Colors.transparent);
   });
 
   testWidgets('tapping Start Shift clocks in and plays the 3 s intro once',
