@@ -26,6 +26,11 @@ were designed by a human. All icons and art are made by me using Figma. All code
 
 ## Track your hours with style
 For people who want a fun styled app and don't want to rely on company systems.
+
+<video src="https://github.com/user-attachments/assets/04981a32-4e7a-4c41-82a7-896b8ac40e26" width="300" height="600" controls muted loop>
+  <a href="https://github.com/user-attachments/assets/04981a32-4e7a-4c41-82a7-896b8ac40e26">Watch the demo (video.mp4)</a>
+</video>
+
 <br>
 <p>
   <img src="docs/media/home_screen.jpg" alt="Home screen" width="200" />
