@@ -1,8 +1,8 @@
-/// ─────────────────────────────────────────────────────────────
-///  LOG ENTRY  –  Domain Entity
-///  A summarised record shown in the Logs screen.
-/// ─────────────────────────────────────────────────────────────
+import '../../core/constants/app_constants.dart';
+
 enum LogStatus { onTime, early, late }
+
+enum LogType { normal, remote, vacation }
 
 class LogEntry {
   final int? id;
@@ -13,6 +13,8 @@ class LogEntry {
   final DateTime? clockedOutTime;
   final bool onlineWork;
 
+  final bool vacation;
+
   const LogEntry({
     this.id,
     required this.date,
@@ -21,17 +23,78 @@ class LogEntry {
     this.clockedInTime,
     this.clockedOutTime,
     required this.onlineWork,
-  });
+    this.vacation = false,
+  }) : assert(!(vacation && onlineWork),
+            'A day is either remote or vacation, never both');
 
-  /// Computes the bonus/deficit time for a shift, relative to when the
-  /// shift was expected to end (clockedInAt + shiftDuration).
-  ///
-  /// Clocking out after the shift ended rounds DOWN to the nearest
-  /// [bonusInterval] — e.g. 55 minutes past shift end still reads as a
-  /// +30 bonus, while 60 minutes past reads as +60.
-  ///
-  /// Clocking out before the shift ended returns the exact deficit,
-  /// unrounded (e.g. 5 minutes early is exactly -5).
+  /// Built by the calendar's add/edit popup.
+  factory LogEntry.manual({
+    int? id,
+    required LogType type,
+    required DateTime day,
+    DateTime? clockedIn,
+    DateTime? clockedOut,
+    required Duration shiftDuration,
+    bool useBank = false,
+  }) {
+    if (type == LogType.normal) {
+      assert(clockedIn != null && clockedOut != null,
+          'A normal log needs both clock times');
+      return LogEntry(
+        id: id,
+        date: clockedIn!,
+        bonusTime: computeBonusTime(
+          clockedInAt: clockedIn,
+          clockedOutAt: clockedOut!,
+          shiftDuration: shiftDuration,
+        ),
+        userEdited: true,
+        clockedInTime: clockedIn,
+        clockedOutTime: clockedOut,
+        onlineWork: false,
+      );
+    }
+
+    if (type == LogType.remote) {
+      // A remote day skips the overtime rules, whatever times were typed.
+      final dayStart = DateTime(day.year, day.month, day.day);
+      final start = dayStart.add(AppConstants.remoteDayStart);
+      return LogEntry(
+        id: id,
+        date: dayStart,
+        bonusTime: Duration.zero,
+        userEdited: true,
+        clockedInTime: start,
+        clockedOutTime: start.add(shiftDuration),
+        onlineWork: true,
+      );
+    }
+
+    return LogEntry(
+      id: id,
+      date: DateTime(day.year, day.month, day.day),
+      bonusTime:
+          type == LogType.vacation && useBank ? -shiftDuration : Duration.zero,
+      userEdited: true,
+      onlineWork: type == LogType.remote,
+      vacation: type == LogType.vacation,
+    );
+  }
+
+  /// A vacation paid from the time bank.
+  bool get usedBank => vacation && bonusTime.isNegative;
+
+  static Duration bankBalance(Iterable<LogEntry> logs) =>
+      logs.fold(Duration.zero, (sum, log) => sum + log.bonusTime);
+
+  LogType get type => vacation
+      ? LogType.vacation
+      : onlineWork
+          ? LogType.remote
+          : LogType.normal;
+
+  /// Rounds DOWN to [bonusInterval] after the shift end; exact deficit before
+  /// it.
   static Duration computeBonusTime({
     required DateTime clockedInAt,
     required DateTime clockedOutAt,
@@ -52,8 +115,7 @@ class LogEntry {
     return bonusTime.isNegative ? LogStatus.late : LogStatus.early;
   }
 
-  /// Human-readable offset string, e.g. "+30" / "+1h 30m" / "-5 minutes" /
-  /// "-1h 15m" / "On Time"
+  /// e.g. "+30", "+1h 30m", "-5 minutes", "On Time".
   String get offsetLabel {
     switch (status) {
       case LogStatus.onTime:
@@ -66,8 +128,6 @@ class LogEntry {
     }
   }
 
-  /// Formats a non-negative minute count as plain minutes below an hour,
-  /// or "Xh"/"Xh Ym" once it reaches 60.
   static String _formatMinutes(int minutes) {
     if (minutes < 60) return '$minutes';
     final hours = minutes ~/ 60;

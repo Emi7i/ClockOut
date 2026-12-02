@@ -1,7 +1,7 @@
 name: clock_app
 description: Work clock-in / clock-out app.
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -22,14 +22,18 @@ dependencies:
   alarm: ^5.4.1
 
   # Plain, non-alarming notifications (alert history)
-  flutter_local_notifications: ^21.0.0
+  flutter_local_notifications: ^23.0.3
 
   # Permissions (exact alarm / notification access)
-  permission_handler: ^11.4.0
+  permission_handler: ^13.0.2
 
   # Accent colour picker
   flutter_colorpicker: ^1.1.0
 
+  # SVG rendering (icons, cat illustrations)
+  flutter_svg: ^2.0.10
+
+  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -37,19 +41,34 @@ dev_dependencies:
   bloc_test: ^10.0.0
   mocktail: ^1.0.4
   sqflite_common_ffi: ^2.3.3
+  test: ^1.24.0
+  flutter_launcher_icons: ^0.14.4
+
+# Regenerate the launcher icons after changing assets/branding:
+#   dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/branding/icon.png
+  adaptive_icon_background: "#0A131F"
+  adaptive_icon_foreground: assets/branding/icon_foreground.png
+  remove_alpha_ios: true
+  background_color_ios: "#0A131F"
 
 flutter:
   uses-material-design: true
 
   fonts:
-    - family: Caveat
+    # Titles and big text. Everything else is Roboto, the Android system font.
+    - family: Iceland
       fonts:
-        - asset: assets/fonts/Caveat-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/Caveat-SemiBold.ttf
-          weight: 600
+        - asset: assets/fonts/Iceland-Regular.ttf
 
   assets:
     - assets/alarm.mp3
     - assets/silence.wav
     - assets/ui/
+    - assets/buttons/
+    - assets/icons/
+    - assets/cats/
+    - assets/home/

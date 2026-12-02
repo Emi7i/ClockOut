@@ -4,24 +4,40 @@ sealed class SettingsEvent {
   const SettingsEvent();
 }
 
-/// Screen opened – load current settings.
 final class SettingsStarted extends SettingsEvent {
   const SettingsStarted();
 }
 
-/// User picked a new accent colour.
 final class AccentColorChanged extends SettingsEvent {
   final Color color;
   const AccentColorChanged(this.color);
 }
 
-/// User toggled 12h / 24h clock format.
 final class ClockFormatToggled extends SettingsEvent {
   const ClockFormatToggled();
 }
 
-/// User changed the alarm delay increment (minutes).
 final class TimeDelayChanged extends SettingsEvent {
   final int minutes;
   const TimeDelayChanged(this.minutes);
+}
+
+final class VacationDaysChanged extends SettingsEvent {
+  final int days;
+  const VacationDaysChanged(this.days);
+}
+
+final class RemoteDaysChanged extends SettingsEvent {
+  final int days;
+  const RemoteDaysChanged(this.days);
+}
+
+/// Wipes every log; the starting balance stays.
+final class AllLogsDeleteRequested extends SettingsEvent {
+  const AllLogsDeleteRequested();
+}
+
+final class ThemeModeChanged extends SettingsEvent {
+  final AppThemeMode mode;
+  const ThemeModeChanged(this.mode);
 }

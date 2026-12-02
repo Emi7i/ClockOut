@@ -16,6 +16,11 @@ class LogRepositoryImpl implements LogRepository {
   }
 
   @override
+  Future<void> addLog(LogEntry entry) async {
+    await _dbManager.insertLog(LogMapper.toDto(entry));
+  }
+
+  @override
   Future<void> deleteAllLogs() async {
     final db = await _dbManager.database;
     await db.delete(DatabaseHelper.tableLogs);
@@ -25,6 +30,9 @@ class LogRepositoryImpl implements LogRepository {
   Future<void> deleteLog(int id) async {
     await _dbManager.deleteLog(id);
   }
+
+  @override
+  Future<void> deleteLogs(List<int> ids) => _dbManager.deleteLogs(ids);
 
   @override
   Future<void> updateLog(LogEntry entry) async {

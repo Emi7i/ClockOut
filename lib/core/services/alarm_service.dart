@@ -1,16 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:alarm/alarm.dart';
+import 'package:alarm/utils/alarm_set.dart';
 
 abstract class AlarmService {
-  /// Fires whenever an alarm starts ringing (sound or vibration-only).
+  /// Fires when an alarm starts ringing (sound or vibration-only).
   Stream<AlarmSettings> get ringStream;
 
-  /// Schedules an alarm with the project's standard visual/haptic settings.
-  ///
-  /// When [soundEnabled] is true, the alarm plays the loud alarm ringtone.
-  /// When false, it plays a silent asset instead — the device still vibrates,
-  /// wakes the screen and shows the notification, but stays quiet.
+  /// With sound off, plays a silent asset: the device still vibrates and wakes
+  /// the screen.
   Future<void> setAlarm({
     required int id,
     required DateTime dateTime,
@@ -22,13 +20,22 @@ abstract class AlarmService {
   Future<bool> stop(int id);
   Future<void> init();
 
-  /// Returns the id of the alarm currently ringing among [ids], if any.
   Future<int?> currentlyRingingId(List<int> ids);
 }
 
 class AlarmServiceImpl implements AlarmService {
   @override
-  Stream<AlarmSettings> get ringStream => Alarm.ringStream.stream;
+  Stream<AlarmSettings> get ringStream {
+    AlarmSet? previous;
+    // Alarm.ringing replays the current set on every listen; emit only new
+    // entries. A cold-start recovery goes through currentlyRingingId().
+    return Alarm.ringing.expand((current) {
+      final prior = previous;
+      previous = current;
+      if (prior == null) return const <AlarmSettings>[];
+      return current.alarms.where((a) => !prior.containsId(a.id));
+    });
+  }
 
   @override
   Future<void> setAlarm({
@@ -46,9 +53,8 @@ class AlarmServiceImpl implements AlarmService {
       vibrate: true,
       warningNotificationOnKill: Platform.isIOS,
       androidFullScreenIntent: true,
-      // Without this, a new alert is silently dropped (no sound, no
-      // vibration, nothing) whenever a previous one is still ringing —
-      // e.g. the user missed dismissing the last repeat in time.
+      // Without it a new alert is dropped while a previous one is still
+      // ringing.
       allowAlarmOverlap: true,
       volumeSettings: soundEnabled
           ? VolumeSettings.fade(
@@ -56,11 +62,9 @@ class AlarmServiceImpl implements AlarmService {
               fadeDuration: const Duration(seconds: 5),
               volumeEnforced: true,
             )
-          : VolumeSettings.fixed(
-              volume: 0,
-              volumeEnforced: true,
-              showSystemUI: false,
-            ),
+          // Never lower the system alarm stream: if it isn't restored, the
+          // user's own alarm clock stays muted.
+          : const VolumeSettings.fixed(),
       notificationSettings: NotificationSettings(
         title: title,
         body: body,

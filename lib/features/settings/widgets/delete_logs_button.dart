@@ -1,70 +1,64 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
+import 'settings_dialog.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  DELETE LOGS BUTTON
-///  Dashed red border button at the bottom of Settings.
-///  Shows a confirmation dialog before firing [onConfirmed].
-///  Swap [label] or [confirmMessage] to change copy.
-/// ─────────────────────────────────────────────────────────────
 class DeleteLogsButton extends StatelessWidget {
   final VoidCallback onConfirmed;
 
-  /// ← Change button copy here
-  final String label          = 'Delete all Logs';
-  final String confirmMessage = 'This will permanently delete all clock logs. Continue?';
+  final double scale;
 
-  const DeleteLogsButton({super.key, required this.onConfirmed});
+  final String label = 'Delete all Logs';
+  final String confirmMessage =
+      'This will permanently delete all clock logs. Continue?';
+
+  const DeleteLogsButton({super.key, required this.onConfirmed, this.scale = 1});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => _confirm(context),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color:        AppColors.negative.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
-          border: Border.all(
-            color: AppColors.negative,
-            width: 1.5,
-            // For a truly dashed border swap this container for
-            // a CustomPaint with a dashed border painter.
+    final shape = RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.circular(AppDimensions.settingCardRadius * scale),
+      side: const BorderSide(color: AppColors.negative),
+    );
+
+    return Material(
+      color: AppColors.negative.withValues(alpha: 0.08),
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _confirm(context),
+        customBorder: shape,
+        splashColor: AppColors.negative.withValues(alpha: 0.18),
+        child: SizedBox(
+          width: double.infinity,
+          height: AppDimensions.settingRowHeight * scale,
+          child: Center(
+            child: Text(
+              label,
+              style: AppTextStyles.destructiveButton
+                  .copyWith(fontSize: 16 * scale),
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style:     AppTextStyles.destructiveButton,
         ),
       ),
     );
   }
 
-  Future<void> _confirm(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
+  void _confirm(BuildContext context) {
+    showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title:   Text('Delete all logs?', style: AppTextStyles.bodyLarge),
-        content: Text(confirmMessage,      style: AppTextStyles.bodyMedium),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel', style: AppTextStyles.bodyMedium),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(
-              'Delete',
-              style: AppTextStyles.destructiveButton,
-            ),
-          ),
-        ],
+      builder: (dialogContext) => SettingsDialog(
+        title: 'Delete all logs?',
+        confirmLabel: 'Delete',
+        confirmColor: AppColors.negative,
+        onConfirm: onConfirmed,
+        child: Text(
+          confirmMessage,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.agendaEventDetail
+              .copyWith(color: AppPalette.of(dialogContext).detail),
+        ),
       ),
     );
-
-    if (confirmed == true) onConfirmed();
   }
 }

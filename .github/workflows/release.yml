@@ -1,0 +1,123 @@
+name: Release
+
+# Merging a PR titled "Release vX.Y.Z" into main builds the signed app and
+# publishes a GitHub Release (tag vX.Y.Z) with the PR description as notes.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # The merge commit must pass the same checks as any PR before it is released.
+  check:
+    if: >-
+      github.event.pull_request.merged == true &&
+      startsWith(github.event.pull_request.title, 'Release v')
+    uses: ./.github/workflows/analyze-and-test.yml
+    with:
+      ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the tag and the release
+    env:
+      # Passed as env vars, never pasted into a script: the title and
+      # description are typed text.
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_BODY: ${{ github.event.pull_request.body }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.MERGE_SHA }}
+
+      - name: Read the version from the PR title
+        id: version
+        run: |
+          if [[ ! "$PR_TITLE" =~ ^Release\ v([0-9]+\.[0-9]+\.[0-9]+)([[:space:]].*)?$ ]]; then
+            echo "::error::PR title must look like 'Release v1.2.3', got: $PR_TITLE"
+            exit 1
+          fi
+          title_version="${BASH_REMATCH[1]}"
+
+          pubspec_version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          if [ "$title_version" != "$pubspec_version" ]; then
+            echo "::error::PR title says $title_version but pubspec.yaml says $pubspec_version"
+            exit 1
+          fi
+
+          tag="v$title_version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists"
+            exit 1
+          fi
+
+          echo "version=$title_version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Set up release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          # Without these the Gradle config would quietly sign with the debug key.
+          for name in KEYSTORE_BASE64 STORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository secret for $name is missing"
+              exit 1
+            fi
+          done
+          mkdir -p android/app/keystore
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/keystore/upload-keystore.jks
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=keystore/upload-keystore.jks\n' \
+            "$STORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
+
+      - run: flutter pub get
+
+      - name: Build app bundle and APK
+        run: |
+          flutter build appbundle --release
+          flutter build apk --release
+
+      - name: Name the files
+        run: |
+          mkdir dist
+          cp build/app/outputs/bundle/release/app-release.aab "dist/ClockOut-${{ steps.version.outputs.tag }}.aab"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/ClockOut-${{ steps.version.outputs.tag }}.apk"
+
+      - name: Create the release
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          # The PR description is the release notes; if it is empty, let GitHub
+          # list the merged PRs instead.
+          if [ -n "${PR_BODY//[[:space:]]/}" ]; then
+            printf '%s\n' "$PR_BODY" > notes.md
+            notes=(--notes-file notes.md)
+          else
+            notes=(--generate-notes)
+          fi
+          gh release create "$TAG" dist/* \
+            --target "$MERGE_SHA" \
+            --title "$TAG" \
+            "${notes[@]}"

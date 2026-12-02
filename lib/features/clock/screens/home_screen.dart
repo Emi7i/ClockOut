@@ -1,0 +1,475 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../common_widgets/common_widgets.dart';
+import '../../../core/constants/constants.dart';
+import '../../../core/utils/date_formatter.dart';
+import '../../../core/utils/shift_time.dart';
+import '../../settings/bloc/settings_bloc.dart';
+import '../../../domain/entities/log_entry.dart';
+import '../bloc/clock_bloc.dart';
+import '../bloc/night_stats_cubit.dart';
+import '../widgets/log_summary.dart';
+import '../widgets/scene/caption_pool.dart';
+import '../widgets/scene/night_readout.dart';
+import '../widgets/scene/night_track_values.dart';
+import '../widgets/scene/scene_backdrop.dart';
+import '../widgets/scene/scene_swipe.dart';
+import '../widgets/scene/scene_timeline.dart';
+import '../widgets/scene/shift_clock.dart';
+import '../widgets/scene/shift_layer.dart';
+import '../widgets/scene/shift_panel.dart';
+import '../widgets/scene/swipe_hint.dart';
+import '../widgets/scene/ufo_pose.dart';
+
+class HomeScreen extends StatefulWidget {
+  final VoidCallback onSettingsTap;
+  final VoidCallback onCalendarTap;
+
+  const HomeScreen({
+    super.key,
+    required this.onSettingsTap,
+    required this.onCalendarTap,
+  });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  /// The scene runs under both bars, so both are see-through; the sky is
+  /// dark, hence the light icons.
+  static const _systemBars = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.light,
+    systemNavigationBarContrastEnforced: false,
+  );
+
+  /// Linear: the easing lives in the per-layer tracks.
+  late final AnimationController _progress = AnimationController(
+    vsync: this,
+    duration: AppConstants.sceneDuration,
+  );
+
+  late final AnimationController _intro = AnimationController(
+    vsync: this,
+    duration: AppConstants.shiftIntroDuration,
+  );
+
+  late final AnimationController _loop = AnimationController(vsync: this);
+
+  late final AnimationController _ring = AnimationController(
+    vsync: this,
+    duration:
+        Duration(microseconds: (1e6 / AppConstants.ringTurnsPerSecond).round()),
+  )..repeat();
+
+  double? _loopFromAngle;
+
+  /// The last orbit position shown, so a clock-out can continue from it.
+  double _lastOrbitFraction = 0;
+
+  final ValueNotifier<NightBody> _selected =
+      ValueNotifier<NightBody>(NightBody.bonus);
+
+  /// Calculated from the persisted clock-in time on every bloc tick: no timer,
+  /// same after a restart.
+  final ValueNotifier<String> _caption = ValueNotifier<String>('');
+
+  void _syncCaption(ClockState state) {
+    _caption.value = state is ClockActive
+        ? CaptionPool.captionAt(state.clockedInAt, DateTime.now())
+        : '';
+  }
+
+  /// The scene returns to Day when an alarm rings: the Stop alarm sign lives
+  /// there.
+  bool _wasRinging = false;
+
+  /// Guards against a double tap on End shift.
+  bool _ending = false;
+
+  bool _isRinging(ClockState state) => state is ClockActive && state.isRinging;
+
+  @override
+  void initState() {
+    super.initState();
+    // Coming back with a shift already running: no intro.
+    if (context.read<ClockBloc>().state is ClockActive) _intro.value = 1;
+    _syncCaption(context.read<ClockBloc>().state);
+    _wasRinging = _isRinging(context.read<ClockBloc>().state);
+    // Read the bank when the screen opens and when the scene moves to Night
+    // (logs may have changed).
+    context.read<NightStatsCubit>().refresh();
+    _progress.addStatusListener(_onSceneStatus);
+    // The year and the week roll over while the app sleeps.
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      context.read<NightStatsCubit>().refresh();
+    }
+  }
+
+  void _onSceneStatus(AnimationStatus status) {
+    if (status == AnimationStatus.forward && mounted) {
+      context.read<NightStatsCubit>().refresh();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _progress.removeStatusListener(_onSceneStatus);
+    _selected.dispose();
+    _caption.dispose();
+    _ring.dispose();
+    _loop.dispose();
+    _intro.dispose();
+    _progress.dispose();
+    super.dispose();
+  }
+
+  double? _orbitFraction() {
+    final state = context.read<ClockBloc>().state;
+    if (state is! ClockActive) return null;
+    return _lastOrbitFraction = shiftOrbitFraction(
+      clockedInAt: state.clockedInAt,
+      now: DateTime.now(),
+    );
+  }
+
+  UfoPose? _ufoPose() {
+    final from = _loopFromAngle;
+    if (from != null) return UfoOrbit.loopPose(from, _loop.value);
+    if (_intro.value < 1) return null; // intro (forward or in reverse)
+    final f = _orbitFraction();
+    return f == null ? null : UfoOrbit.poseAt(f);
+  }
+
+  /// Guards against a double tap on Start Shift.
+  bool _starting = false;
+
+  /// The bloc decides: it starts the shift, or asks first when today already
+  /// has a log.
+  void _startShift() {
+    if (_starting ||
+        _intro.value != 0 ||
+        _intro.isAnimating ||
+        _loopFromAngle != null) {
+      return;
+    }
+    _starting = true;
+    context.read<ClockBloc>().add(const ClockInRequested());
+  }
+
+  Future<void> _askToReplace(LogEntry existing) async {
+    final settings = context.read<SettingsBloc>().state;
+    final is12Hour =
+        settings is SettingsLoaded ? settings.is12HourFormat : true;
+    final bloc = context.read<ClockBloc>();
+
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Replace today's entry?"),
+        content: Text(
+          'Today already has an entry: '
+          '${logSummary(existing, is12Hour: is12Hour)}.\n\n'
+          'Starting a new shift will replace it when you clock out.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Replace'),
+          ),
+        ],
+      ),
+    );
+
+    if (replace == true) {
+      _starting = true;
+      bloc.add(const ClockInRequested(confirmedReplace: true));
+    } else {
+      bloc.add(const ClockInConflictDismissed());
+    }
+  }
+
+  void _showDayForAlarm() => playScene(_progress, SceneTarget.day);
+
+  Future<void> _changeStartTime() async {
+    final bloc = context.read<ClockBloc>();
+    final state = bloc.state;
+    if (state is! ClockActive) return;
+    final settings = context.read<SettingsBloc>().state;
+    final is12Hour =
+        settings is SettingsLoaded ? settings.is12HourFormat : true;
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(state.clockedInAt),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: !is12Hour),
+        child: child!,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    bloc.add(ClockInTimeEdited(
+      pickedStartTime(picked.hour, picked.minute, DateTime.now()),
+    ));
+  }
+
+  Future<void> _confirmEndEarly() async {
+    final state = context.read<ClockBloc>().state;
+    if (state is! ClockActive) return;
+    final tooShort = DateTime.now().difference(state.clockedInAt) <
+        AppConstants.clockOutGracePeriod;
+
+    final end = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('End shift early?'),
+        content: Text(
+          tooShort
+              ? 'This shift is shorter than '
+                  '${AppConstants.clockOutGracePeriod.inMinutes} minutes, so it '
+                  'will not be saved.'
+              : 'Your shift ends now. The time you are short is taken from '
+                  'your bonus balance.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('End shift'),
+          ),
+        ],
+      ),
+    );
+    if (end == true && mounted) _endShift();
+  }
+
+  void _endShift() {
+    if (_ending) return;
+    _ending = true;
+    context.read<ClockBloc>().add(const ClockOutRequested());
+  }
+
+  void _stopAlarm() =>
+      context.read<ClockBloc>().add(const AlarmStopRequested());
+
+  void _showTooShortToast() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Session too short – not saved')),
+      );
+  }
+
+  /// The UFO loops out of sight, re-enters at the intro's end point, then the
+  /// intro plays in reverse.
+  Future<void> _playClockOut() async {
+    if (_loopFromAngle != null) return; // already running
+    // Ended while the intro was still playing: just run it back.
+    if (_intro.value < 1) {
+      _intro.reverse();
+      return;
+    }
+    final from = UfoOrbit.angleAt(_lastOrbitFraction);
+    // Same speed on every lap: shorter laps take proportionally less time.
+    final share = UfoOrbit.loopSweep(from) / UfoOrbit.fullLoopSweep;
+    _loop.duration = AppConstants.clockOutLoopDuration * share;
+    setState(() => _loopFromAngle = from);
+    await _loop.forward(from: 0);
+    if (!mounted) return;
+    setState(() => _loopFromAngle = null);
+    // Hand over to the intro's reverse where its timeline has settled, so the
+    // UFO moves on at once.
+    await _intro.reverse(from: ShiftTimeline.settledAt);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsBloc>().state;
+    final is12Hour =
+        settings is SettingsLoaded ? settings.is12HourFormat : true;
+    final night = context.watch<NightStatsCubit>().state;
+    final stats = NightTrackValues.fromStats(night);
+
+    return BlocListener<ClockBloc, ClockState>(
+      listener: (context, state) {
+        _starting = false;
+        _syncCaption(state);
+        if (state is ClockIdle) _ending = false;
+        final ringing = _isRinging(state);
+        if (ringing && !_wasRinging) _showDayForAlarm();
+        _wasRinging = ringing;
+        if (state is ClockIdle) {
+          final existing = state.conflictingLog;
+          if (existing != null) {
+            _askToReplace(existing);
+            return;
+          }
+          if (state.sessionTooShort) _showTooShortToast();
+        }
+        // A shift ended: it wrote or replaced a log, so the bank changed.
+        if (state is ClockIdle) context.read<NightStatsCubit>().refresh();
+        if (state is ClockIdle && _intro.value != 0) _playClockOut();
+        if (state is ClockActive && _intro.value == 0 && !_intro.isAnimating) {
+          _intro.forward();
+        }
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: _systemBars,
+        child: Scaffold(
+          backgroundColor: AppColors.skyTop,
+          body: SceneSwipe(
+            controller: _progress,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: SceneBackdrop(
+                    progress: _progress,
+                    tracks: stats,
+                    selected: _selected,
+                    onSelect: (body) => _selected.value = body,
+                  ),
+                ),
+                Positioned.fill(
+                  child: ShiftLayer(
+                    scene: _progress,
+                    intro: _intro,
+                    ringTurns: _ring,
+                    ufoPose: _ufoPose,
+                    onStartShift: _startShift,
+                    caption: _caption,
+                    captionHidden: () => _loopFromAngle != null,
+                  ),
+                ),
+                Positioned.fill(
+                  child: BlocBuilder<ClockBloc, ClockState>(
+                    builder: (context, state) => ShiftPanel(
+                      scene: _progress,
+                      intro: _intro,
+                      active: state is ClockActive ? state : null,
+                      is12Hour: is12Hour,
+                      alarmRepeat: Duration(
+                        minutes: settings is SettingsLoaded
+                            ? settings.alarmDelayMinutes
+                            : 30,
+                      ),
+                      onChangeStart: _changeStartTime,
+                      onEndEarly: _confirmEndEarly,
+                      onStopAlarm: _stopAlarm,
+                      onEndShift: _endShift,
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: SwipeHints(
+                    scene: _progress,
+                    intro: _intro,
+                    lap: _loop,
+                    ufoLapping: () => _loopFromAngle != null,
+                    onGo: (target) => playScene(_progress, target),
+                  ),
+                ),
+                Positioned.fill(
+                  child: NightReadout(
+                    scene: _progress,
+                    values: stats,
+                    selected: _selected,
+                  ),
+                ),
+                SafeArea(
+                  child: Column(
+                    children: [
+                      LiveClockTopBar(
+                        is12Hour: is12Hour,
+                        onSettingsTap: widget.onSettingsTap,
+                        onCalendarTap: widget.onCalendarTap,
+                      ),
+                      const Spacer(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Keeps the clock ticking (the idle state has no ticker); the Alarm button
+/// toggles the alarm.
+class LiveClockTopBar extends StatefulWidget {
+  final bool is12Hour;
+  final VoidCallback onSettingsTap;
+  final VoidCallback onCalendarTap;
+
+  const LiveClockTopBar({
+    super.key,
+    required this.is12Hour,
+    required this.onSettingsTap,
+    required this.onCalendarTap,
+  });
+
+  @override
+  State<LiveClockTopBar> createState() => _LiveClockTopBarState();
+}
+
+class _LiveClockTopBarState extends State<LiveClockTopBar> {
+  late final Timer _timer;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<ClockBloc, ClockState, bool>(
+      selector: (state) => switch (state) {
+        ClockActive(:final alarmEnabled) => alarmEnabled,
+        ClockIdle(:final alarmEnabled) => alarmEnabled,
+        _ => false,
+      },
+      builder: (context, alarmOn) => GlassTopBar(
+        timeLabel: DateFormatter.clockTime(_now, is12Hour: widget.is12Hour),
+        alarmOn: alarmOn,
+        onSettingsTap: widget.onSettingsTap,
+        onAlarmTap: () =>
+            context.read<ClockBloc>().add(AlarmToggled(enabled: !alarmOn)),
+        onCalendarTap: widget.onCalendarTap,
+      ),
+    );
+  }
+}

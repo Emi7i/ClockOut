@@ -38,6 +38,9 @@ void main() {
 
     test('clockOut should clear the active session and create a log', () async {
       await repository.clockIn();
+      // Long enough to be kept (a shorter one is within the grace period).
+      await repository.updateActiveClockInTime(
+          DateTime.now().subtract(const Duration(hours: 1)));
       await repository.clockOut();
       
       final active = await repository.getActiveSession();

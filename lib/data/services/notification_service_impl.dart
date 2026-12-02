@@ -3,12 +3,9 @@ import '../../core/services/notification_service.dart';
 import '../../core/services/alarm_service.dart';
 import '../../core/utils/date_formatter.dart';
 
-/// Concrete implementation of the Notification Service.
-///
-/// Everything is scheduled as a system alarm (via [AlarmService]/the `alarm`
-/// package) so alerts get exact timing, wake the screen and override DND on
-/// both platforms. When [alarmEnabled] is false the alarm still fires with
-/// vibration + a notification, just without the audible ringtone.
+/// Scheduled as system alarms (via [AlarmService]) for exact timing, waking
+/// the screen and overriding DND. With alarmEnabled false it still vibrates
+/// and notifies, silently.
 class NotificationServiceImpl implements NotificationService {
   static const int _firedHistoryNotificationId = 100;
   static const String _firedHistoryChannelId = 'alert_history_channel';
@@ -17,18 +14,21 @@ class NotificationServiceImpl implements NotificationService {
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
-  NotificationServiceImpl({required AlarmService alarmService}) : _alarmService = alarmService;
+  NotificationServiceImpl({required AlarmService alarmService})
+      : _alarmService = alarmService;
 
   @override
   Future<void> initialize() async {
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
       requestSoundPermission: false,
     );
     await _localNotifications.initialize(
-      settings: const InitializationSettings(android: androidSettings, iOS: iosSettings),
+      settings: const InitializationSettings(
+          android: androidSettings, iOS: iosSettings),
     );
   }
 
@@ -64,8 +64,8 @@ class NotificationServiceImpl implements NotificationService {
   @override
   Future<void> scheduleShiftEndNotification({
     required DateTime scheduledDate,
-    required int      delayMinutes,
-    required bool     alarmEnabled,
+    required int delayMinutes,
+    required bool alarmEnabled,
   }) async {
     await cancelAllShiftNotifications();
 
@@ -81,9 +81,9 @@ class NotificationServiceImpl implements NotificationService {
   @override
   Future<void> scheduleRepeatNotification({
     required DateTime scheduledDate,
-    required int      delayMinutes,
-    required bool     alarmEnabled,
-    required int      notificationId,
+    required int delayMinutes,
+    required bool alarmEnabled,
+    required int notificationId,
   }) async {
     await _alarmService.setAlarm(
       id: notificationId,

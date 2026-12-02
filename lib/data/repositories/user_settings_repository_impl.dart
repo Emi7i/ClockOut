@@ -11,8 +11,8 @@ class UserSettingsRepositoryImpl implements UserSettingsRepository {
   @override
   Future<UserSettings> getSettings() async {
     final dto = await _dbManager.getSettings();
+    // Seeding makes this unreachable; kept as a safe fallback.
     if (dto == null) {
-      // Should not happen due to seeding, but providing fallback
       return const UserSettings(
         accentColorHex: 0xFF4CAF50,
         is12HourFormat: false,
@@ -28,4 +28,11 @@ class UserSettingsRepositoryImpl implements UserSettingsRepository {
     final dto = SettingsMapper.toDto(settings, id: currentDto?.id ?? 1);
     await _dbManager.updateSettings(dto);
   }
+
+  @override
+  Future<bool> getAlarmSoundEnabled() => _dbManager.getAlarmSoundEnabled();
+
+  @override
+  Future<void> setAlarmSoundEnabled(bool enabled) =>
+      _dbManager.setAlarmSoundEnabled(enabled);
 }

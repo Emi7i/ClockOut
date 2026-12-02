@@ -1,0 +1,93 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../domain/entities/log_entry.dart';
+import '../bloc/calendar_bloc.dart';
+import 'agenda_section.dart';
+import 'end_of_month.dart';
+
+class DailyAgenda extends StatefulWidget {
+  final void Function(LogEntry log) onEdit;
+
+  const DailyAgenda({super.key, required this.onEdit});
+
+  @override
+  State<DailyAgenda> createState() => _DailyAgendaState();
+}
+
+class _DailyAgendaState extends State<DailyAgenda> {
+  final Map<DateTime, GlobalKey> _sectionKeys = {};
+
+  /// Month the list was last scrolled for, to tell a month swipe from a tap.
+  late DateTime _shownMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    _shownMonth = context.read<CalendarBloc>().state.visibleMonth;
+  }
+
+  GlobalKey _keyFor(DateTime day) =>
+      _sectionKeys.putIfAbsent(day, GlobalKey.new);
+
+  List<DateTime> _daysFor(DateTime month) {
+    final count = DateTime(month.year, month.month + 1, 0).day;
+    return [
+      for (var d = 1; d <= count; d++) DateTime(month.year, month.month, d),
+    ];
+  }
+
+  void _onStateChanged(CalendarState state) {
+    final monthChanged = state.visibleMonth != _shownMonth;
+    _shownMonth = state.visibleMonth;
+
+    if (!monthChanged) return _jumpTo(state.selectedDay, animate: true);
+
+    // New month: start at today if it is in this month, otherwise the 1st.
+    final today = state.today;
+    final todayInMonth = today.year == state.visibleMonth.year &&
+        today.month == state.visibleMonth.month;
+    _jumpTo(todayInMonth ? today : state.visibleMonth, animate: false);
+  }
+
+  void _jumpTo(DateTime day, {required bool animate}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _sectionKeys[day]?.currentContext;
+      if (target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: animate ? const Duration(milliseconds: 250) : Duration.zero,
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocConsumer<CalendarBloc, CalendarState>(
+      listenWhen: (prev, curr) =>
+          prev.selectedDay != curr.selectedDay ||
+          prev.visibleMonth != curr.visibleMonth ||
+          (prev.isLoading && !curr.isLoading),
+      listener: (_, state) => _onStateChanged(state),
+      builder: (_, state) {
+        final today = state.today;
+
+        return SingleChildScrollView(
+          child: Column(
+            children: [
+              for (final day in _daysFor(state.visibleMonth))
+                AgendaSection(
+                  key: _keyFor(day),
+                  day: day,
+                  today: today,
+                  log: state.logOn(day),
+                  onEdit: widget.onEdit,
+                ),
+              const EndOfMonth(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

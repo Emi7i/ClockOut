@@ -1,20 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/constants.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  SETTINGS ROW
-///  Icon box + label + optional trailing widget.
-///  Add a new settings entry by adding a [SettingsRow] in
-///  SettingsScreen — no other changes needed.
-/// ─────────────────────────────────────────────────────────────
 class SettingsRow extends StatelessWidget {
-  final IconData  icon;
-  final String    label;
+  final IconData icon;
+  final String label;
   final VoidCallback onTap;
-  final Color?    accentColor;
+  final Color? accentColor;
 
-  /// Optional widget on the far right (e.g. "12h" / "+15" label).
-  final Widget?   trailing;
+  final Widget? trailing;
+
+  final double scale;
 
   const SettingsRow({
     super.key,
@@ -23,43 +18,63 @@ class SettingsRow extends StatelessWidget {
     required this.onTap,
     this.accentColor,
     this.trailing,
+    this.scale = 1,
   });
 
   @override
   Widget build(BuildContext context) {
+    final s = scale;
     final color = accentColor ?? Theme.of(context).colorScheme.primary;
-    final colorDim = color.withOpacity(0.16);
+    final palette = AppPalette.of(context);
+    final radius = BorderRadius.circular(AppDimensions.settingCardRadius * s);
+    final shape = RoundedRectangleBorder(borderRadius: radius);
 
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Row(
-        children: [
-          // ── Icon box ────────────────────────────────────
-          Container(
-            width:  AppDimensions.settingIconBoxSize,
-            height: AppDimensions.settingIconBoxSize,
-            decoration: BoxDecoration(
-              color:        colorDim,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
-              border: Border.all(
-                color: AppColors.borderDashed,
-                width: 1,
-              ),
+    return Material(
+      color: palette.card,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: shape,
+        splashColor: color.withValues(alpha: 0.14),
+        highlightColor: color.withValues(alpha: 0.06),
+        child: SizedBox(
+          height: AppDimensions.settingRowHeight * s,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 11 * s),
+            child: Row(
+              children: [
+                Container(
+                  width: AppDimensions.settingIconBoxWidth * s,
+                  height: AppDimensions.settingIconBoxHeight * s,
+                  decoration: BoxDecoration(
+                    color: palette.screen,
+                    borderRadius: radius,
+                  ),
+                  child: Icon(icon, color: color, size: 24 * s),
+                ),
+
+                SizedBox(width: 12 * s),
+
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.settingLabel.copyWith(
+                        fontSize: 20 * s, color: palette.text),
+                  ),
+                ),
+
+                if (trailing != null)
+                  Padding(
+                    padding: EdgeInsets.only(left: 8 * s),
+                    child: trailing,
+                  ),
+              ],
             ),
-            child: Icon(icon, color: color, size: 18),
           ),
-
-          const SizedBox(width: AppDimensions.spaceMd),
-
-          // ── Label ────────────────────────────────────────
-          Expanded(
-            child: Text(label, style: AppTextStyles.settingLabel),
-          ),
-
-          // ── Optional trailing ────────────────────────────
-          if (trailing != null) trailing!,
-        ],
+        ),
       ),
     );
   }

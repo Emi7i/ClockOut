@@ -1,29 +1,36 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../common_widgets/common_widgets.dart';
 import '../../../core/constants/constants.dart';
-import '../../logs/bloc/logs_bloc.dart';
+import '../../../domain/entities/app_theme_mode.dart';
+import '../bloc/bank_balance_cubit.dart';
 import '../bloc/settings_bloc.dart';
+import '../widgets/bank_balance_editor.dart';
+import '../widgets/day_count_editor.dart';
+import '../widgets/settings_dropdown_row.dart';
 import '../widgets/settings_row.dart';
+import '../widgets/settings_dialog.dart';
+import '../widgets/settings_section_header.dart';
 import '../widgets/delete_logs_button.dart';
 
-/// ─────────────────────────────────────────────────────────────
-///  SETTINGS SCREEN
-///  Back arrow + title, three setting rows, delete button.
-/// ─────────────────────────────────────────────────────────────
 class SettingsScreen extends StatelessWidget {
-  final VoidCallback      onBack;
-  final int               navIndex;
-  final ValueChanged<int> onNavTap;
+  final VoidCallback onBack;
+
+  /// The alarm sound belongs to the clock (the home scene's Alarm button is the
+  /// same switch), which this feature may not know about, so `AppShell` hands
+  /// both in.
+  final bool alarmSoundEnabled;
+  final ValueChanged<bool> onAlarmSoundChanged;
 
   const SettingsScreen({
     super.key,
     required this.onBack,
-    required this.navIndex,
-    required this.onNavTap,
+    required this.alarmSoundEnabled,
+    required this.onAlarmSoundChanged,
   });
 
   @override
@@ -35,106 +42,164 @@ class SettingsScreen extends StatelessWidget {
             : Theme.of(context).colorScheme.primary;
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: AppPalette.of(context).screen,
           body: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── Header: back arrow + title ─────────────
-                _SettingsHeader(onBack: onBack, accentColor: accentColor),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final s =
+                    constraints.maxWidth / AppDimensions.settingsDesignWidth;
 
-                const SizedBox(height: AppDimensions.spaceLg),
+                Widget value(String text) => Text(
+                      text,
+                      style: AppTextStyles.settingValue
+                          .copyWith(color: accentColor, fontSize: 20 * s),
+                    );
 
-                // ── Setting rows ───────────────────────────
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.screenPaddingH,
-                  ),
-                  child: Column(
-                    children: [
-                      // ── Pick accent colour ─────────────
-                      SettingsRow(
-                        icon:    Icons.palette_outlined,
-                        label:   'Pick accent Color',
-                        accentColor: accentColor,
-                        onTap:   () => _showColorPicker(context, state),
-                      ),
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SettingsHeader(onBack: onBack, scale: s),
 
-                      const SizedBox(height: AppDimensions.spaceLg),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            _section(s, 'ui', [
+                              SettingsRow(
+                                icon: Icons.palette_outlined,
+                                label: 'Pick accent Color',
+                                accentColor: accentColor,
+                                scale: s,
+                                onTap: () => _showColorPicker(context, state),
+                              ),
+                              SettingsRow(
+                                icon: Icons.access_time_rounded,
+                                label: 'Pick clock format',
+                                accentColor: accentColor,
+                                scale: s,
+                                onTap: () => context
+                                    .read<SettingsBloc>()
+                                    .add(const ClockFormatToggled()),
+                                trailing: state is SettingsLoaded
+                                    ? value(state.is12HourFormat ? '12h' : '24h')
+                                    : null,
+                              ),
+                              SettingsDropdownRow<AppThemeMode>(
+                                icon: Icons.brightness_6_outlined,
+                                label: 'Theme',
+                                accentColor: accentColor,
+                                scale: s,
+                                value: state is SettingsLoaded
+                                    ? state.themeMode
+                                    : AppThemeMode.dark,
+                                options: const {
+                                  AppThemeMode.light: 'Light',
+                                  AppThemeMode.dark: 'Dark',
+                                },
+                                onChanged: (mode) => context
+                                    .read<SettingsBloc>()
+                                    .add(ThemeModeChanged(mode)),
+                              ),
+                            ]),
 
-                      // ── Pick clock format ──────────────
-                      SettingsRow(
-                        icon:    Icons.access_time_rounded,
-                        label:   'Pick clock format',
-                        accentColor: accentColor,
-                        onTap:   () => context
-                            .read<SettingsBloc>()
-                            .add(const ClockFormatToggled()),
-                        trailing: state is SettingsLoaded
-                            ? Text(
-                                state.is12HourFormat ? '12h' : '24h',
-                                style: AppTextStyles.bodySmall,
-                              )
-                            : null,
-                      ),
-
-                      const SizedBox(height: AppDimensions.spaceLg),
-
-                      // ── Pick time delay ────────────────
-                      SettingsRow(
-                        icon:    Icons.more_time_rounded,
-                        label:   'Pick time delay',
-                        accentColor: accentColor,
-                        onTap:   () => _showDelayPicker(context, state),
-                        trailing: state is SettingsLoaded
-                            ? Text(
-                                '+ ${state.alarmDelayMinutes}m',
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: accentColor,
+                            _section(s, 'shift timer', [
+                              SettingsRow(
+                                icon: Icons.more_time_rounded,
+                                label: 'Pick time delay',
+                                accentColor: accentColor,
+                                scale: s,
+                                onTap: () => _showDelayPicker(context, state),
+                                trailing: state is SettingsLoaded
+                                    ? value('+ ${state.alarmDelayMinutes}m')
+                                    : null,
+                              ),
+                              SettingsRow(
+                                icon: Icons.volume_up_outlined,
+                                label: 'Alarm sound',
+                                accentColor: accentColor,
+                                scale: s,
+                                onTap: () =>
+                                    onAlarmSoundChanged(!alarmSoundEnabled),
+                                trailing: Switch(
+                                  value: alarmSoundEnabled,
+                                  onChanged: onAlarmSoundChanged,
+                                  activeTrackColor: accentColor,
+                                  // Dark on a pale accent, white otherwise.
+                                  activeThumbColor:
+                                      ThemeData.estimateBrightnessForColor(
+                                                  accentColor) ==
+                                              Brightness.light
+                                          ? AppColors.background
+                                          : AppColors.textPrimary,
+                                  inactiveTrackColor: AppPalette.of(context).field,
+                                  inactiveThumbColor: AppPalette.of(context).detail,
                                 ),
-                              )
-                            : null,
-                      ),
+                              ),
+                            ]),
 
-                      const SizedBox(height: AppDimensions.spaceLg),
+                            _section(s, 'work rules', [
+                              // No value: the balance is not a setting, and the
+                              // dialog asks first.
+                              SettingsRow(
+                                icon: Icons.account_balance_wallet_outlined,
+                                label: 'Adjust bonus balance',
+                                accentColor: accentColor,
+                                scale: s,
+                                onTap: () => _adjustBonusBalance(context),
+                              ),
+                              SettingsRow(
+                                icon: Icons.beach_access_outlined,
+                                label: 'Vacation days per year',
+                                accentColor: accentColor,
+                                scale: s,
+                                onTap: () =>
+                                    _showVacationDaysPicker(context, state),
+                                trailing: state is SettingsLoaded
+                                    ? value(DayCountEditor.label(
+                                        state.annualVacationDays))
+                                    : null,
+                              ),
+                              SettingsRow(
+                                icon: Icons.home_work_outlined,
+                                label: 'Remote days per week',
+                                accentColor: accentColor,
+                                scale: s,
+                                onTap: () =>
+                                    _showRemoteDaysPicker(context, state),
+                                trailing: state is SettingsLoaded
+                                    ? value(DayCountEditor.label(
+                                        state.remoteDaysPerWeek))
+                                    : null,
+                              ),
+                            ]),
 
-                      // ── Fix Notifications ────────────────
-                      SettingsRow(
-                        icon:    Icons.notification_important_outlined,
-                        label:   'Fix delayed alerts',
-                        accentColor: accentColor,
-                        onTap:   () => _requestAdvancedPermissions(context),
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: accentColor.withOpacity(0.5),
+                            _section(s, 'other', [
+                              SettingsRow(
+                                icon: Icons.notification_important_outlined,
+                                label: 'Fix delayed alerts',
+                                accentColor: accentColor,
+                                scale: s,
+                                onTap: () =>
+                                    _requestAdvancedPermissions(context),
+                                trailing: Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: accentColor.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              DeleteLogsButton(
+                                scale: s,
+                                onConfirmed: () => context
+                                    .read<SettingsBloc>()
+                                    .add(const AllLogsDeleteRequested()),
+                              ),
+                            ]),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-
-                const Spacer(),
-
-                // ── Delete all logs button ─────────────────
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.screenPaddingH,
-                  ),
-                  child: DeleteLogsButton(
-                    onConfirmed: () => context
-                        .read<LogsBloc>()
-                        .add(const LogsDeleteAllRequested()),
-                  ),
-                ),
-
-                const SizedBox(height: AppDimensions.spaceMd),
-
-                // ── Bottom nav ─────────────────────────────
-                AppNavBar(
-                  selectedIndex: navIndex,
-                  onItemTapped:  onNavTap,
-                ),
-              ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         );
@@ -142,18 +207,68 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // ── Helpers ───────────────────────────────────────────────
+  static Widget _section(double s, String name, List<Widget> cards) {
+    final right = (AppDimensions.settingsDesignWidth -
+            AppDimensions.settingCardLeft -
+            AppDimensions.settingCardWidth) *
+        s;
 
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(
+            left: AppDimensions.settingSectionLeft * s,
+            right: right,
+          ),
+          child: SettingsSectionHeader(name: name, scale: s),
+        ),
+        for (final card in cards)
+          Padding(
+            padding: EdgeInsets.only(
+              top: AppDimensions.settingCardGap * s,
+              left: AppDimensions.settingCardLeft * s,
+              right: right,
+            ),
+            child: card,
+          ),
+        SizedBox(height: AppDimensions.settingSectionGap * s),
+      ],
+    );
+  }
+
+  /// Asks for whatever is still missing (notifications, exact alarms, battery
+  /// optimisation, the usual culprit) and always answers, because when all is
+  /// granted the system shows nothing.
   void _requestAdvancedPermissions(BuildContext context) async {
-    await Permission.notification.request();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void say(String text) => messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+
+    final notifications = await Permission.notification.request();
+    var needsSystemSettings = notifications.isPermanentlyDenied;
+    var allGranted = notifications.isGranted;
 
     if (Platform.isAndroid) {
-      final status = await Permission.scheduleExactAlarm.request();
-      if (status.isDenied || status.isPermanentlyDenied) {
-        // This permission can only be granted from system settings on
-        // most Android versions — send the user there directly.
-        await openAppSettings();
+      final exact = await Permission.scheduleExactAlarm.request();
+      if (!exact.isGranted) {
+        // Can only be granted from system settings on most Android versions.
+        needsSystemSettings = true;
+        allGranted = false;
       }
+
+      final battery = await Permission.ignoreBatteryOptimizations.request();
+      if (!battery.isGranted) allGranted = false;
+    }
+
+    if (needsSystemSettings) {
+      say('Allow the missing permissions in the app settings.');
+      await openAppSettings();
+    } else if (allGranted) {
+      say('Alerts are already set up to arrive on time.');
+    } else {
+      say('Allow everything above so alerts arrive on time.');
     }
   }
 
@@ -163,11 +278,12 @@ class SettingsScreen extends StatelessWidget {
     final settingsBloc = context.read<SettingsBloc>();
     Color tempColor = state.accentColor;
 
-    // Always offer a quick way back to the app's original default, even if
-    // it's fallen out of (or never entered) the recently-picked history.
+    // Always offer a way back to the default accent, even if it fell out of the
+    // recent history.
     final swatches = [
       ...state.recentColors,
-      if (!state.recentColors.any((c) => c.value == AppColors.accent.value))
+      if (!state.recentColors
+          .any((c) => c.toARGB32() == AppColors.accent.toARGB32()))
         AppColors.accent,
     ];
 
@@ -175,164 +291,261 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setState) {
-          return AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: Text('Pick accent color', style: AppTextStyles.bodyLarge),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ColorPicker(
-                    pickerColor: tempColor,
-                    onColorChanged: (color) => setState(() => tempColor = color),
-                    enableAlpha: false,
-                    labelTypes: const [ColorLabelType.hex],
-                    pickerAreaHeightPercent: 0.7,
-                  ),
-
-                  const SizedBox(height: AppDimensions.spaceMd),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Recent', style: AppTextStyles.bodySmall),
-                  ),
-                  const SizedBox(height: AppDimensions.spaceXs),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      for (final recent in swatches)
-                        GestureDetector(
-                          onTap: () => setState(() => tempColor = recent),
-                          child: Container(
-                            width:  32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: recent,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: recent.value == tempColor.value
-                                    ? Colors.white
-                                    : Colors.black26,
-                                width: recent.value == tempColor.value ? 3 : 1,
-                              ),
+          return SettingsDialog(
+            title: 'Pick accent color',
+            confirmLabel: 'Save',
+            confirmColor: tempColor,
+            onConfirm: () => settingsBloc.add(AccentColorChanged(tempColor)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ColorPicker(
+                  pickerColor: tempColor,
+                  onColorChanged: (color) => setState(() => tempColor = color),
+                  colorPickerWidth:
+                      math.min(300, SettingsDialog.contentWidth(context)),
+                  enableAlpha: false,
+                  // The picker's own label is a Flutter-material dropdown that
+                  // cannot find its Material under `material_ui` (it throws in
+                  // debug builds), so the hex code is plain text.
+                  labelTypes: const [],
+                  pickerAreaHeightPercent: 0.7,
+                ),
+                const SizedBox(height: AppDimensions.spaceSm),
+                Text(
+                  colorToHex(tempColor,
+                      includeHashSign: true, enableAlpha: false),
+                  style: AppTextStyles.agendaEventTitle
+                      .copyWith(color: AppPalette.of(context).text),
+                ),
+                const SizedBox(height: AppDimensions.spaceMd),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Recent',
+                      style: AppTextStyles.agendaEventDetail
+                          .copyWith(color: AppPalette.of(context).detail)),
+                ),
+                const SizedBox(height: AppDimensions.spaceXs),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final recent in swatches)
+                      GestureDetector(
+                        onTap: () => setState(() => tempColor = recent),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: recent,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: recent.toARGB32() == tempColor.toARGB32()
+                                  ? AppPalette.of(context).text
+                                  : AppPalette.of(context).border,
+                              width: recent.toARGB32() == tempColor.toARGB32()
+                                  ? 3
+                                  : 1,
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text('Cancel', style: AppTextStyles.bodySmall),
-              ),
-              TextButton(
-                onPressed: () {
-                  settingsBloc.add(AccentColorChanged(tempColor));
-                  Navigator.of(dialogContext).pop();
-                },
-                child: Text(
-                  'Save',
-                  style: AppTextStyles.bodySmall.copyWith(color: tempColor),
+                      ),
+                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
     );
   }
 
-  void _showDelayPicker(BuildContext context, SettingsState state) {
-    if (state is! SettingsLoaded) return;
-    
+  Future<void> _adjustBonusBalance(BuildContext context) async {
+    // Read before the dialog opens: a dialog is a sibling route of the app
+    // shell, so it cannot find the cubit through its own context.
+    final bank = context.read<BankBalanceCubit>();
+    if (bank.state.balance == null) return; // still being read
+
+    var understood = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => SettingsDialog(
+        title: 'Adjust bonus balance',
+        confirmLabel: 'Continue',
+        onConfirm: () => understood = true,
+        child: Text(
+          _bankWarning,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.agendaEventDetail
+              .copyWith(color: AppPalette.of(dialogContext).detail),
+        ),
+      ),
+    );
+
+    // Opened after the warning has closed: from inside onConfirm the warning's
+    // own pop would close the new dialog.
+    if (!understood || !context.mounted) return;
+    _showBankPicker(context, bank.state);
+  }
+
+  static const String _bankWarning =
+      'Changing this will change your current balance. '
+      'Are you sure you want to continue?';
+
+  void _showBankPicker(BuildContext context, BankBalanceState state) {
+    final current = state.balance;
+    if (current == null) return; // still being read
+
+    final bank = context.read<BankBalanceCubit>();
+    Duration wanted = current;
+
     showDialog<void>(
       context: context,
-      builder: (dialogContext) {
-        int tempDelay = state.alarmDelayMinutes;
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return AlertDialog(
-              backgroundColor: AppColors.surface,
-              title: Text('Alarm delay', style: AppTextStyles.bodyLarge),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    tempDelay >= 60 
-                      ? "${(tempDelay / 60).floor()}h ${tempDelay % 60}m" 
+      builder: (_) => SettingsDialog(
+        title: 'Adjust bonus balance',
+        confirmLabel: 'Set',
+        // Untouched, `wanted` is still the current balance: nothing is written.
+        onConfirm: () => bank.adjustTo(wanted),
+        child: BankBalanceEditor(
+          current: current,
+          onChanged: (balance) => wanted = balance,
+        ),
+      ),
+    );
+  }
+
+  void _showVacationDaysPicker(BuildContext context, SettingsState state) {
+    if (state is! SettingsLoaded) return;
+
+    final settingsBloc = context.read<SettingsBloc>();
+    int days = state.annualVacationDays;
+
+    showDialog<void>(
+      context: context,
+      builder: (_) => SettingsDialog(
+        title: 'Vacation days per year',
+        confirmLabel: 'Set',
+        onConfirm: () => settingsBloc.add(VacationDaysChanged(days)),
+        child: DayCountEditor(
+          initial: days,
+          min: AppConstants.minAnnualVacationDays,
+          max: AppConstants.maxAnnualVacationDays,
+          note: 'Counted from January 1. each year',
+          onChanged: (value) => days = value,
+        ),
+      ),
+    );
+  }
+
+  void _showRemoteDaysPicker(BuildContext context, SettingsState state) {
+    if (state is! SettingsLoaded) return;
+
+    final settingsBloc = context.read<SettingsBloc>();
+    int days = state.remoteDaysPerWeek;
+
+    showDialog<void>(
+      context: context,
+      builder: (_) => SettingsDialog(
+        title: 'Remote days per week',
+        confirmLabel: 'Set',
+        onConfirm: () => settingsBloc.add(RemoteDaysChanged(days)),
+        child: DayCountEditor(
+          initial: days,
+          min: AppConstants.minRemoteDaysPerWeek,
+          max: AppConstants.maxRemoteDaysPerWeek,
+          onChanged: (value) => days = value,
+        ),
+      ),
+    );
+  }
+
+  void _showDelayPicker(BuildContext context, SettingsState state) {
+    if (state is! SettingsLoaded) return;
+
+    final settingsBloc = context.read<SettingsBloc>();
+    int tempDelay = state.alarmDelayMinutes;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) {
+          return SettingsDialog(
+            title: 'Alarm delay',
+            confirmLabel: 'Set',
+            onConfirm: () => settingsBloc.add(TimeDelayChanged(tempDelay)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tempDelay >= 60
+                      ? "${(tempDelay / 60).floor()}h ${tempDelay % 60}m"
                       : "$tempDelay minutes",
-                    style: AppTextStyles.bodyMedium.copyWith(color: state.accentColor),
-                  ),
-                  const SizedBox(height: 16),
-                  Slider(
-                    value: tempDelay.toDouble(),
-                    min: 1,
-                    max: 180,
-                    divisions: 179,
-                    activeColor: state.accentColor,
-                    inactiveColor: state.accentColor.withOpacity(0.2),
-                    onChanged: (val) {
-                      setState(() => tempDelay = val.toInt());
-                    },
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text('Cancel', style: AppTextStyles.bodySmall),
+                  style: AppTextStyles.readoutValue
+                      .copyWith(color: state.accentColor),
                 ),
-                TextButton(
-                  onPressed: () {
-                    context.read<SettingsBloc>().add(TimeDelayChanged(tempDelay));
-                    Navigator.of(dialogContext).pop();
+                const SizedBox(height: AppDimensions.spaceSm),
+                Slider(
+                  value: tempDelay.toDouble(),
+                  min: 1,
+                  max: 180,
+                  divisions: 179,
+                  activeColor: state.accentColor,
+                  inactiveColor: AppPalette.of(context).field,
+                  onChanged: (val) {
+                    setState(() => tempDelay = val.toInt());
                   },
-                  child: Text(
-                    'Set', 
-                    style: AppTextStyles.bodySmall.copyWith(color: state.accentColor),
-                  ),
                 ),
               ],
-            );
-          }
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
-// ── Settings header ───────────────────────────────────────────
 class _SettingsHeader extends StatelessWidget {
   final VoidCallback onBack;
-  final Color        accentColor;
+  final double scale;
 
-  const _SettingsHeader({required this.onBack, required this.accentColor});
+  const _SettingsHeader({required this.onBack, required this.scale});
+
+  static const double _arrowCenterX = 42.6;
+
+  static const double _titleLeft = 91;
+  static const double _titleCenterY = 38.5;
+  static const double _height = 85;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.screenPaddingH,
-        vertical:   AppDimensions.screenPaddingV,
-      ),
-      child: Row(
+    final s = scale;
+    final tap = math.max(48.0, 40 * s);
+
+    return SizedBox(
+      height: _height * s,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          // ── Back arrow ──────────────────────────────────
-          GestureDetector(
-            onTap: onBack,
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color:           accentColor,
-              size:            22,
-              semanticLabel:   'Back',
+          Positioned(
+            left: _arrowCenterX * s - tap / 2,
+            top: _titleCenterY * s - tap / 2,
+            width: tap,
+            height: tap,
+            child: BackChevron(onTap: onBack, fontSize: 40 * s),
+          ),
+
+          Positioned(
+            left: _titleLeft * s,
+            top: 0,
+            height: _titleCenterY * 2 * s,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Settings',
+                style: AppTextStyles.settingsTitle.copyWith(
+                    fontSize: 40 * s, color: AppPalette.of(context).text),
+              ),
             ),
           ),
-          const SizedBox(width: AppDimensions.spaceMd),
-
-          // ── Title ────────────────────────────────────────
-          Text('Settings', style: AppTextStyles.screenTitle),
         ],
       ),
     );
