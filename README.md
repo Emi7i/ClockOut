@@ -30,8 +30,9 @@ For people who want a fun styled app and don't want to rely on company systems.
 <p>
   <img src="docs/media/home_screen.jpg" alt="Home screen" width="200" />
   <img src="docs/media/night_screen.jpg" alt="Night screen" width="200" />
+  <img src="docs/media/home_shift_started.jpg" alt="Shift started screen" width="200" />
   <img src="docs/media/calendar_dark.jpg" alt="Calendar, dark theme" width="200" />
-  <img src="docs/media/settings_dark.jpg" alt="Settings, dark theme" width="200" />
+
 </p>
 
 > [!NOTE]
