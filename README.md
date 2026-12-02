@@ -109,8 +109,7 @@ More in [`CLAUDE.md`](CLAUDE.md) and [`docs/`](docs/):
 [business rules](docs/business-rules.md) ·
 [calendar](docs/calendar.md) ·
 [home scene](docs/home-scene.md) ·
-[settings](docs/settings.md) ·
-[Figma map](docs/figma-map.md)
+[settings](docs/settings.md)
 
 ## Releasing
 
