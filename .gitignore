@@ -46,3 +46,6 @@ app.*.map.json
 
 # Claude Code local settings
 .claude/
+
+# Private design reference (contains the Figma file key)
+docs/figma-map.md
